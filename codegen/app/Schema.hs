@@ -14,6 +14,7 @@
 -- the path that leads to them.
 module Schema where
 
+import Control.Applicative ((<|>))
 import Control.Monad (forM, forM_, unless)
 import Control.Monad.State.Strict (State, execState, gets, modify')
 import Data.Aeson (Value (..))
@@ -57,11 +58,18 @@ data Field = Field
   }
 
 data Decl
-  = Record (Maybe Text) [Field]
-  | Enum (Maybe Text) [(Text, Text)]
-  | Synonym (Maybe Text) Ty
+  = Record (Maybe Doc) [Field]
+  | Enum (Maybe Doc) [(Text, Text)]
+  | Synonym (Maybe Doc) Ty
   | -- | A newtype of 'Text', as an id.
-    Newtype (Maybe Text)
+    Newtype (Maybe Doc)
+
+-- | The documentation of a declaration.
+data Doc
+  = -- | Text from the spec, or written as plain text, which is escaped.
+    Prose Text
+  | -- | Haddock markup the generator writes, which is not.
+    Markup Text
 
 -- | The declarations made so far, by name.
 type Gen = State (Map.Map Text Decl)
@@ -104,6 +112,23 @@ allOf v = case field "allOf" v of
 description :: Value -> Maybe Text
 description v = T.strip <$> text "description" v
 
+-- | The documentation of the type a schema declares: its description, or,
+-- for a schema the spec leaves undocumented, where it comes from.
+typeDoc :: Value -> Maybe Doc
+typeDoc v = Prose <$> description v <|> fmap (\o -> Markup (upperFirst o <> ".")) (text originKey v)
+
+-- | Where a schema comes from, as a phrase, for 'typeDoc'.
+withOrigin :: Text -> Value -> Value
+withOrigin o (Object m) = Object (KM.insert (K.fromText originKey) (String o) m)
+withOrigin _ v = v
+
+originKey :: Text
+originKey = "x-docker-engine-origin"
+
+-- | The origin of a part of a schema, as @an item of@ its origin.
+partOf :: Text -> Value -> Value -> Value
+partOf what parent = maybe id (\o -> withOrigin (what <> " " <> o)) (text originKey parent)
+
 -- | Declare a name, or fail if it is taken by a different declaration.
 -- An inline schema can take the name of a definition with the same
 -- content, as @Mount@'s @Type@ does of @MountType@: the two are one type,
@@ -137,10 +162,10 @@ schemaTy defs hint v
       Just r -> pure (TRef r)
       Nothing -> TRef hint <$ allOfDecl defs hint v parts
   | otherwise = case text "type" v of
-      Just "array" -> TList <$> schemaTy defs (hint <> "Item") (fromMaybe (Object mempty) (field "items" v))
+      Just "array" -> TList <$> schemaTy defs (hint <> "Item") (partOf "an item of" v (fromMaybe (Object mempty) (field "items" v)))
       Just "string"
         | Just (Array vs) <- field "enum" v -> do
-            declare hint (Enum (description v) (enumConstructors hint [s | String s <- V.toList vs]))
+            declare hint (Enum (typeDoc v) (enumConstructors hint [s | String s <- V.toList vs]))
             pure (TRef hint)
         | otherwise -> pure TText
       Just "integer" -> pure $ case text "format" v of
@@ -156,12 +181,12 @@ schemaTy defs hint v
       t
         | t `elem` [Just "object", Nothing], not (null (properties v)) -> do
             fields <- recordFields defs hint (properties v) (required v)
-            TRef hint <$ declare hint (Record (description v) fields)
+            TRef hint <$ declare hint (Record (typeDoc v) fields)
         | t `elem` [Just "object", Nothing], Just ap <- field "additionalProperties" v ->
             case ap of
               Bool True -> pure (TMap TValue)
               Object o | KM.null o -> pure (TMap TValue)
-              Object _ -> TMap <$> nullable ap <$> schemaTy defs (hint <> "Value") ap
+              Object _ -> TMap <$> nullable ap <$> schemaTy defs (hint <> "Value") (partOf "a value of" v ap)
               _ -> pure TValue
         | otherwise -> pure TValue
 
@@ -192,7 +217,7 @@ allOfDecl defs hint v parts = do
       owned = Map.toList (Map.fromList [(k, (owner, s)) | (owner, p) <- flat, (k, s) <- properties p])
       req = Set.unions (map (required . snd) flat)
   fields <- forM owned $ \(k, (owner, s)) -> recordField defs owner hint req (k, s)
-  declare hint (Record (description v) fields)
+  declare hint (Record (typeDoc v) fields)
   where
     resolve p = fromMaybe p (refName p >>= \r -> KM.lookup (K.fromText r) defs)
     -- A part, with the definition it comes from; a referenced allOf is
@@ -209,7 +234,7 @@ recordFields defs hint props req = forM props (recordField defs hint hint req)
 -- named by the first.
 recordField :: Defs -> Text -> Text -> Set.Set Text -> (Text, Value) -> Gen Field
 recordField defs owner hint req (k, s) = do
-  t <- schemaTy defs (owner <> pascal k) s
+  t <- schemaTy defs (owner <> pascal k) (withOrigin ("the @" <> k <> "@ field of t'" <> hint <> "'") s)
   let t'
         | k `Set.member` req = nullable s t
         | otherwise = maybeTy t
@@ -247,11 +272,11 @@ typeDecls :: Value -> Map.Map Text Decl
 typeDecls spec = flip execState Map.empty $ do
   forM_ (sortOn fst (KM.toList defs)) $ \(k, s) -> topLevel (K.toText k) s
   forM_ operations $ \(opId, op) -> do
-    forM_ (bodies op) $ \s -> inline (fromMaybe (opId <> "Request") (text "title" s)) s
-    forM_ (responses op) $ \s -> inline (fromMaybe (opId <> "Response") (text "title" s)) s
+    forM_ (bodies op) $ \s -> inline (fromMaybe (opId <> "Request") (text "title" s)) (withOrigin ("the body of the @" <> opId <> "@ operation") s)
+    forM_ (responses op) $ \s -> inline (fromMaybe (opId <> "Response") (text "title" s)) (withOrigin ("an answer of the @" <> opId <> "@ operation") s)
   -- A definition keeps its own documentation, even where an inline schema
   -- of the same shape was declared under its name first.
-  forM_ (KM.toList defs) $ \(k, s) -> modify' (Map.adjust (withDoc (description s)) (K.toText k))
+  forM_ (KM.toList defs) $ \(k, s) -> modify' (Map.adjust (withDoc (typeDoc (definitionOrigin (K.toText k) s))) (K.toText k))
   where
     withDoc doc = \case
       Record _ fs -> Record doc fs
@@ -262,8 +287,9 @@ typeDecls spec = flip execState Map.empty $ do
     operations = specOperations spec
     -- A definition always gets its own name, whatever its schema is.
     topLevel name s = do
-      t <- schemaTy defs name s
-      unless (t == TRef name) (declare name (Synonym (description s) t))
+      t <- schemaTy defs name (definitionOrigin name s)
+      unless (t == TRef name) (declare name (Synonym (Prose <$> description s) t))
+    definitionOrigin name = withOrigin ("the API's @" <> name <> "@ definition")
     -- An inline schema of an operation needs a name only if it declares one.
     inline name s = () <$ schemaTy defs name s
     bodies op =
@@ -368,12 +394,14 @@ renderTy = \case
     atom t = renderTy t
 
 -- | A Haddock comment, its markup escaped, at an indentation.
-haddock :: Text -> Maybe Text -> [Text]
+haddock :: Text -> Maybe Doc -> [Text]
 haddock _ Nothing = []
-haddock indent (Just d) = case T.lines (escape d) of
+haddock indent (Just doc) = case T.lines (text' doc) of
   [] -> []
   (l : ls) -> (indent <> "-- | " <> l) : map (\x -> T.stripEnd (indent <> "-- " <> x)) ls
   where
+    text' (Prose d) = escape d
+    text' (Markup d) = d
     escape = T.concatMap (\c -> if c `elem` ("\\/'\"`@<$#" :: String) then T.pack ['\\', c] else T.singleton c)
 
 renderDecl :: Text -> Decl -> [Text]
@@ -456,11 +484,11 @@ renderDecl name = \case
       _ -> "Just (" <> quote (fieldKey f) <> " .= " <> fieldName f <> " x)"
 
 -- | A record's declaration and its @mk@ function, without instances.
-renderRecord :: Text -> Maybe Text -> [Field] -> [Text]
+renderRecord :: Text -> Maybe Doc -> [Field] -> [Text]
 renderRecord name doc [] =
   haddock "" doc
     <> ["data " <> name <> " = " <> name, "  deriving (Eq, Ord, Show, Generic)", "", "instance NFData " <> name <> " where", "  rnf " <> name <> " = ()", ""]
-    <> ["-- | The '" <> name <> "', which has no fields yet.", "mk" <> name <> " :: " <> name, "mk" <> name <> " = " <> name, ""]
+    <> ["-- | The t'" <> name <> "', which has no fields yet.", "mk" <> name <> " :: " <> name, "mk" <> name <> " = " <> name, ""]
 renderRecord name doc fs =
   haddock "" doc
     <> ["data " <> name <> " = " <> name]
@@ -477,7 +505,7 @@ renderRecord name doc fs =
       let req = [f | f <- fs, not (isMaybe (fieldTy f))]
           args = ["x" <> T.pack (show i) | i <- [1 .. length req]]
           value f = maybe "Nothing" id (lookup (fieldName f) (zip (map fieldName req) args))
-       in [ "-- | A '" <> name <> "' with " <> (if null req then "every field 'Nothing'." else "the required fields given and the others 'Nothing'."),
+       in [ "-- | A t'" <> name <> "' with " <> (if null req then "every field 'Nothing'." else "the required fields given and the others 'Nothing'."),
             "mk" <> name <> " :: " <> T.concat [renderTy (fieldTy f) <> " -> " | f <- req] <> name,
             T.unwords (("mk" <> name) : args) <> " ="
           ]
@@ -489,7 +517,7 @@ renderRecord name doc fs =
     renderField :: Int -> Field -> [Text]
     renderField i f =
       let lead = if i == 0 then "  { " else "  , "
-          fdoc = haddock "    " (fieldDoc f)
+          fdoc = haddock "    " (Prose <$> fieldDoc f)
        in case fdoc of
             [] -> [lead <> fieldName f <> " :: " <> renderTy (fieldTy f)]
             (d : ds) -> [lead <> T.stripStart d] <> ds <> ["    " <> fieldName f <> " :: " <> renderTy (fieldTy f)]
@@ -529,7 +557,7 @@ renderTypesModule version source decls =
            "-- 'Maybe', and a required list or map that the daemon sends as null is",
            "-- read as empty. A string enum has a constructor for values it does not",
            "-- list, and conversions to and from its text. Each kind of id has a",
-           "-- newtype, as 'ContainerId', built from a string literal or its",
+           "-- newtype, as t'ContainerId', built from a string literal or its",
            "-- constructor. Fields are strict.",
            "module Docker.Engine.Types where",
            "",

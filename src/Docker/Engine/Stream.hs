@@ -158,8 +158,8 @@ jsonLines body = do
 readJsonLines :: JSON.FromJSON a => IO ByteString -> IO [a]
 readJsonLines body = jsonLines body >>= collect
 
--- | A message of the progress a pull ('CreateImageInfo'), push
--- ('PushImageInfo') or build ('BuildInfo') streams, or any as a
+-- | A message of the progress a pull, a push or a build streams: a
+-- t'CreateImageInfo', a t'PushImageInfo' or a t'BuildInfo', or any as a
 -- 'JSON.Value'.
 class JSON.FromJSON a => ProgressMessage a where
   -- | The error the message reports, as a failed pull or build does with

@@ -195,8 +195,8 @@ applyOverlay decls0 = do
   unless (null missing) (die ("overlay entries the spec does not have: " <> T.unpack (T.intercalate ", " missing)))
   forM_ [e | (_, e) <- enumFields] $ \e ->
     unless (Map.member e decls0) (die ("overlay enum the spec does not have: " <> T.unpack e))
-  let withIds = foldr (\(n, doc) -> Map.insert n (Newtype (Just doc))) decls0 idTypes
-      withEnums = foldr (\(n, doc, cs) -> Map.insert n (Enum doc cs)) withIds paramEnums
+  let withIds = foldr (\(n, doc) -> Map.insert n (Newtype (Just (Prose doc)))) decls0 idTypes
+      withEnums = foldr (\(n, doc, cs) -> Map.insert n (Enum (Prose <$> doc) cs)) withIds paramEnums
   pure (Map.mapWithKey adjust withEnums)
   where
     hasField d k = case Map.lookup d decls0 of
