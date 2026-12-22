@@ -29,6 +29,7 @@ import           System.Process            (system)
 import           Docker.Client
 import           Engine                    (engineTests)
 import           Offline                   (offlineTests)
+import           Simple                    (simpleTests)
 import qualified Docker.Engine             as Engine
 
 emptyMap :: KM.KeyMap v
@@ -319,5 +320,6 @@ main = do
   case  stackage of
     Nothing -> defaultMain $ testGroup "Tests" [jsonTests, offlineTests]
     Just _ -> do
+      let client = dockerSocket >>= Engine.unixClient
       setup
-      defaultMain $ testGroup "Tests" [jsonTests, offlineTests, integrationTests, engineTests (dockerSocket >>= Engine.unixClient)]
+      defaultMain $ testGroup "Tests" [jsonTests, offlineTests, integrationTests, engineTests client, simpleTests client]

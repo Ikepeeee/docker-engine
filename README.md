@@ -53,6 +53,38 @@ main = do
 `Docker.Engine` re-exports the whole API. The names are long and many, so
 importing it qualified, as `D`, reads well.
 
+### Common tasks
+
+`Docker.Engine.Simple` does common tasks with the operations, choosing a
+policy where they leave it open, so it is imported beside `Docker.Engine`:
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+
+import qualified Docker.Engine as D
+import qualified Docker.Engine.Simple as S
+
+main :: IO ()
+main = do
+  c <- D.clientFromEnv
+  S.ensureImage c "alpine:3"
+  out <- S.runContainer c D.mkContainerCreateRequest
+    { D.containerCreateRequestImage = Just "alpine:3"
+    , D.containerCreateRequestCmd = Just ["sh", "-c", "echo hello; exit 3"]
+    }
+  print out -- Output {outputExitCode = 3, outputStdout = "hello\n", outputStderr = ""}
+```
+
+| | |
+|---|---|
+| `runContainer` | create, start, wait, read stdout and stderr, and always remove |
+| `withContainer`, `withNetwork`, `withVolume` | create, and remove after the action, also if it throws |
+| `execIn` | run a command in a running container: its output and exit code |
+| `pullImage`, `ensureImage` | pull, throwing a failure the stream reports; pull only if missing |
+| `buildImage` | build from a tar context (`tarArchive`), give the image id, throw a failed step |
+| `copyTo`, `copyFrom` | copy files in or out, as paths and contents |
+| `followEvents` | each event the filters match, as it comes |
+
 ## Usage
 
 - An operation is a function named after its operation id (`containerCreate`
