@@ -68,6 +68,10 @@ First release as `docker-engine`, forked from `docker` 0.7.0.1.
   - Terse or run-together query parameters have readable fields
     (`imageBuildParamsTag`, `containerStopParamsTimeout`,
     `containerDeleteParamsRemoveVolumes`, `imageBuildParamsBuildArgs`, ...).
+- `Docker.Engine.Simple`: common tasks made of the operations, as
+  `runContainer`, `withContainer`, `execIn`, `pullImage`, `ensureImage`,
+  `buildImage`, `tarArchive`, `copyTo`, `copyFrom`, `withNetwork`,
+  `withVolume` and `followEvents`.
 - No GHC warnings, in the library, its tests or the generator, and CI builds
   with `-Werror`. The old `Sink` of the `Docker.Client` API is spelled
   `ConduitT i Void m r`, which is the same type.
