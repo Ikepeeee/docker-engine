@@ -7,7 +7,6 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE StrictData #-}
-{-# OPTIONS_GHC -Wno-unused-imports #-}
 
 -- | The types of the Docker Engine API v1.44, as its Swagger
 -- definition gives them. A field the definition does not require is a
@@ -17,11 +16,11 @@
 module Docker.Engine.Types where
 
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))
-import Data.Int (Int32, Int64)
+import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
-import Data.Word (Word16, Word32, Word64, Word8)
+import Data.Word (Word8, Word16, Word32, Word64)
 import GHC.Generics (Generic)
 
 -- | Address represents an IPv4 or IPv6 IP address.

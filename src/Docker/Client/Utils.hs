@@ -10,7 +10,6 @@ import qualified Codec.Compression.GZip      as GZip
 import           Control.Monad               (filterM, liftM, unless)
 import           Control.Monad.IO.Class
 import qualified Data.ByteString.Lazy        as BS
-import           Data.Monoid                 ((<>))
 import qualified Data.Text                   as T
 import qualified Data.Text.IO                as TIO
 import qualified Data.UUID                   as UUID
@@ -58,17 +57,17 @@ makeBuildContext' (BuildContextRootDir base) = do
 parseDockerIgnoreFile :: T.Text -> DockerIgnore
 parseDockerIgnoreFile c = DockerIgnore{ exclusionPatterns=parseExclusions
                                       , inclusionPatterns=parseInclusions}
-    where lines = filter (not . T.isPrefixOf "#") (T.lines c) -- Ignore comments
-          parseExclusions = map ExclusionPattern $ filter (\l -> not (T.isPrefixOf "!" l) && (l /= "")) lines
-          parseInclusions = map (InclusionPattern . T.drop 1) $ filter (\l -> T.isPrefixOf "!" l && (l /= "")) lines
+    where patterns = filter (not . T.isPrefixOf "#") (T.lines c) -- Ignore comments
+          parseExclusions = map ExclusionPattern $ filter (\l -> not (T.isPrefixOf "!" l) && (l /= "")) patterns
+          parseInclusions = map (InclusionPattern . T.drop 1) $ filter (\l -> T.isPrefixOf "!" l && (l /= "")) patterns
 
 getBuildContext :: BuildContextRootDir -> IO [FilePath]
 getBuildContext (BuildContextRootDir base) = do
     -- The base dir needs to be a path to a directory and not a path to
     -- a file
     exists <- doesDirectoryExist base
-    let abs = isAbsolute base
-    unless (exists && abs) $ fail "Path to context needs to be a directory that: exists, is readable, and is an absolute path."
+    let absolute = isAbsolute base
+    unless (exists && absolute) $ fail "Path to context needs to be a directory that: exists, is readable, and is an absolute path."
     di <- find always (fileName ==? ".dockerignore") base
     dockerignore <- case di of
         [] -> return $ DockerIgnore [] []

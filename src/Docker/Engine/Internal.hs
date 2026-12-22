@@ -130,11 +130,17 @@ buildRequest client r =
     { method = reqMethod r
     , path = BL.toStrict (BB.toLazyByteString (encodePathSegments (coreApiVersion client : reqPath r)))
     , queryString = renderQuery True (reqQuery r)
-    , HTTP.requestHeaders = contentType <> reqHeaders r
+    , HTTP.requestHeaders = contentType <> identity <> reqHeaders r
     , requestBody = maybe mempty (\(_, Body b) -> b) (reqBody r)
     , responseTimeout = responseTimeoutNone
     }
   where
+    -- http-client asks for gzip unless told otherwise, and leaves a tar
+    -- answer compressed, as containerArchive's: ask for none.
+    identity =
+      [ ("Accept-Encoding", "identity")
+        | not (any ((== "accept-encoding") . CI.foldedCase . fst) (reqHeaders r))
+      ]
     contentType =
       [ ("Content-Type", ct)
         | Just (ct, _) <- [reqBody r],
@@ -151,7 +157,7 @@ withRequest :: Client -> Req -> (StreamResponse -> IO a) -> IO a
 withRequest client r k =
   bracket (connection (target client r) (responseOpen req (coreManager client))) responseClose $ \resp -> do
     let code = statusCode (responseStatus resp)
-        stream = StreamResponse code (responseHeaders resp) (connection (target client r) (brRead (responseBody resp)))
+        stream = StreamResponse code (responseHeaders resp) (connection (target client r) (brRead (responseBody resp))) (target client r)
     unless ((code >= 200 && code < 300) || code == 304) $ do
       body <- readBody stream
       throwIO (DockerStatusError (target client r) code (errorMessage body))

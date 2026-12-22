@@ -28,10 +28,10 @@ encodeQ = encodeUtf8 . T.pack
 
 getEndpoint :: ApiVersion -> Endpoint -> T.Text
 getEndpoint v VersionEndpoint = encodeURL [v, "version"]
-getEndpoint v (ListContainersEndpoint (ListOpts all)) = encodeURLWithQuery [v, "containers", "json"] [("all", Just (encodeQ $ show all))]
+getEndpoint v (ListContainersEndpoint (ListOpts listAll)) = encodeURLWithQuery [v, "containers", "json"] [("all", Just (encodeQ $ show listAll))]
 getEndpoint v (ListImagesEndpoint _) = encodeURL [v, "images", "json"] -- Make use of lsOpts here
 getEndpoint v (CreateContainerEndpoint _ cn) = case cn of
-        Just cn -> encodeURLWithQuery [v, "containers", "create"] [("name", Just (encodeQ $ T.unpack cn))]
+        Just n -> encodeURLWithQuery [v, "containers", "create"] [("name", Just (encodeQ $ T.unpack n))]
         Nothing -> encodeURL [v, "containers", "create"]
 getEndpoint v (StartContainerEndpoint startOpts cid) = encodeURLWithQuery [v, "containers", fromContainerID cid, "start"] query
         where query = case (detachKeys startOpts) of
@@ -55,12 +55,12 @@ getEndpoint v (RestartContainerEndpoint t cid) = encodeURLWithQuery [v, "contain
 getEndpoint v (PauseContainerEndpoint cid) = encodeURL [v, "containers", fromContainerID cid, "pause"]
 getEndpoint v (UnpauseContainerEndpoint cid) = encodeURL [v, "containers", fromContainerID cid, "unpause"]
 -- Make use of since/timestamps/tail logopts here instead of ignoreing them
-getEndpoint v (ContainerLogsEndpoint (LogOpts stdout stderr _ _ _) follow cid) =
+getEndpoint v (ContainerLogsEndpoint (LogOpts out err _ _ _) follow cid) =
             encodeURLWithQuery    [v, "containers", fromContainerID cid, "logs"] query
-        where query = [("stdout", Just (encodeQ $ show stdout)), ("stderr", Just (encodeQ $ show stderr)), ("follow", Just (encodeQ $ show follow))]
-getEndpoint v (DeleteContainerEndpoint (ContainerDeleteOpts removeVolumes force) cid) =
+        where query = [("stdout", Just (encodeQ $ show out)), ("stderr", Just (encodeQ $ show err)), ("follow", Just (encodeQ $ show follow))]
+getEndpoint v (DeleteContainerEndpoint (ContainerDeleteOpts removeVolumes forced) cid) =
             encodeURLWithQuery [v, "containers", fromContainerID cid] query
-        where query = [("v", Just (encodeQ $ show removeVolumes)), ("force", Just (encodeQ $ show force))]
+        where query = [("v", Just (encodeQ $ show removeVolumes)), ("force", Just (encodeQ $ show forced))]
 getEndpoint v (InspectContainerEndpoint cid) =
             encodeURLWithQuery [v, "containers", fromContainerID cid, "json"] []
 getEndpoint v (BuildImageEndpoint o _) = encodeURLWithQuery [v, "build"] query
@@ -72,9 +72,9 @@ getEndpoint v (BuildImageEndpoint o _) = encodeURLWithQuery [v, "build"] query
               rm = encodeQ $ show $ buildRemoveItermediate o
               forcerm = encodeQ $ show $ buildForceRemoveIntermediate o
               pull = encodeQ $ show $ buildPullParent o
-getEndpoint v (CreateImageEndpoint name tag _) = encodeURLWithQuery [v, "images", "create"] query
+getEndpoint v (CreateImageEndpoint from tag _) = encodeURLWithQuery [v, "images", "create"] query
         where query = [("fromImage", Just n), ("tag", Just t)]
-              n = encodeQ $ T.unpack name
+              n = encodeQ $ T.unpack from
               t = encodeQ $ T.unpack tag
 getEndpoint v (DeleteImageEndpoint _ cid) = encodeURL [v, "images", fromImageID cid]
 getEndpoint v (CreateNetworkEndpoint _) = encodeURL [v, "networks", "create"]

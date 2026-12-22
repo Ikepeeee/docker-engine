@@ -37,6 +37,23 @@ First release as `docker-engine`, forked from `docker` 0.7.0.1.
 - The generated records have strict fields.
 - `CPP` is on only in the modules that use it.
 - Builds with GHC 9.6, 9.8 and 9.10, each tested in CI.
+- Requests ask for no compression: http-client asked for gzip and left a tar
+  answer compressed, so `containerArchive` gave gzip, not tar.
+- Stream callbacks and readers: `eachFrame`, `eachJsonLine`, `eachProgress`
+  (throws the new `DockerProgressError`), `readOutput` and
+  `readStdoutStderr` (TTY or not), `splitOutput`, `forEach`, `foldStream`,
+  `collect`. `progressError` is a method of `ProgressMessage`, with
+  instances for `Value`, `BuildInfo`, `CreateImageInfo` and `PushImageInfo`.
+- Error helpers: `dockerErrorMessage`, `dockerErrorRequest`, `isNotFound`,
+  `isConflict`, `orNotFound`, `ignoreNotFound`.
+- The README has a table of tasks and the functions that do them, and follows
+  the usual layout of a Haskell package's: installation, quick start,
+  supported versions, license. How to develop it is in CONTRIBUTING.md;
+  `make test` runs the tests that need no daemon, `make test-integration`
+  all of them.
+- No GHC warnings, in the library, its tests or the generator, and CI builds
+  with `-Werror`. The old `Sink` of the `Docker.Client` API is spelled
+  `ConduitT i Void m r`, which is the same type.
 - The package is licensed `BSD-3-Clause AND Apache-2.0`, for the spec's
   documentation in the generated modules; Moby's `NOTICE` is included.
 

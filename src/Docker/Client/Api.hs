@@ -34,7 +34,8 @@ import           Control.Monad.Reader   (ask, lift)
 import           Data.Aeson             (FromJSON, eitherDecode')
 import qualified Data.ByteString        as BS
 import qualified Data.ByteString.Lazy   as BSL
-import           Data.Conduit           (Sink)
+import           Data.Conduit           (ConduitT)
+import           Data.Void              (Void)
 import qualified Data.Conduit.Binary    as Conduit
 import qualified Data.Text              as T
 import qualified Data.Text              as Text
@@ -52,16 +53,16 @@ requestUnit verb endpoint = fmap (const ()) <$> requestHelper verb endpoint
 requestHelper :: (MonadIO m, MonadMask m) => HttpVerb -> Endpoint -> DockerT m (Either DockerError BSL.ByteString)
 requestHelper verb endpoint = requestHelper' verb endpoint Conduit.sinkLbs
 
-requestHelper' :: (MonadIO m, MonadMask m) => HttpVerb -> Endpoint -> Sink BS.ByteString m a -> DockerT m (Either DockerError a)
+requestHelper' :: (MonadIO m, MonadMask m) => HttpVerb -> Endpoint -> ConduitT BS.ByteString Void m a -> DockerT m (Either DockerError a)
 requestHelper' verb endpoint sink = do
-    (opts, HttpHandler httpHandler) <- ask
+    (opts, HttpHandler handler) <- ask
     case mkHttpRequest verb endpoint opts of
         Nothing ->
             return $ Left $ DockerInvalidRequest endpoint
         Just request -> do
             -- JP: Do we need runResourceT?
             -- lift $ NHS.httpSink request $ \response ->
-            lift $ httpHandler request $ \response ->
+            lift $ handler request $ \response ->
                 -- Check status code.
                 let status = responseStatus response in
                 case statusCodeToError endpoint status of
@@ -192,7 +193,7 @@ __Example__:
 @
 
 -}
-getContainerLogsStream :: forall m b . (MonadIO m, MonadMask m) => LogOpts -> ContainerID -> Sink BS.ByteString m b -> DockerT m (Either DockerError b)
+getContainerLogsStream :: forall m b . (MonadIO m, MonadMask m) => LogOpts -> ContainerID -> ConduitT BS.ByteString Void m b -> DockerT m (Either DockerError b)
 getContainerLogsStream logopts cid = requestHelper' GET (ContainerLogsEndpoint logopts True cid)
 -- JP: Should the second (follow) argument be True? XXX
 
@@ -218,8 +219,8 @@ buildImageFromDockerfile opts base = do
 -- TODO: Implement importImage function that uses he same
 -- CreateImageEndpoint but rather than pulling from docker hub it imports
 -- the image from a tarball or a URL.
-pullImage :: forall m b . (MonadIO m, MonadMask m) => T.Text -> Tag -> Sink BS.ByteString m b -> DockerT m (Either DockerError b)
-pullImage name tag = requestHelper' POST (CreateImageEndpoint name tag Nothing)
+pullImage :: forall m b . (MonadIO m, MonadMask m) => T.Text -> Tag -> ConduitT BS.ByteString Void m b -> DockerT m (Either DockerError b)
+pullImage from tag = requestHelper' POST (CreateImageEndpoint from tag Nothing)
 
 -- | Creates network
 createNetwork :: forall m. (MonadIO m, MonadMask m) => CreateNetworkOpts -> DockerT m (Either DockerError NetworkID)

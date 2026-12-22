@@ -1,8 +1,12 @@
 cabal-version:       3.0
 name:                docker-engine
 version:             0.1.0.0
-synopsis:            A Docker Engine API client over the unix socket
-description:         A client for the Docker Engine API, a maintained fork of the docker package (docker-hs).
+synopsis:            A client for the Docker Engine API, generated from its Swagger definition
+description:
+  A client for the Docker Engine API v1.44, over a unix socket or TCP. Every
+  operation and type is generated from Docker's Swagger definition; start at
+  "Docker.Engine". A maintained fork of the @docker@ package (docker-hs), whose
+  original API is still included as "Docker.Client".
 homepage:            https://github.com/Ikepeeee/docker-engine
 bug-reports:         https://github.com/Ikepeeee/docker-engine/issues
 -- The library is BSD-3-Clause; the documentation of Docker.Engine.Types and
@@ -63,7 +67,7 @@ library
                      , vector ^>= 0.13.1
                      , zlib >= 0.6.3 && < 0.8
   default-language:    Haskell2010
-  ghc-options:         -Wall -fno-warn-name-shadowing
+  ghc-options:         -Wall
 
 test-suite docker-engine-tests
     build-depends:       base >= 4.18 && < 5
@@ -93,6 +97,7 @@ test-suite docker-engine-tests
     other-modules:       Engine, Offline
     hs-source-dirs:      tests
     default-language:    Haskell2010
+    ghc-options:         -Wall
 
 source-repository head
   type:     git

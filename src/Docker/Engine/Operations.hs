@@ -7,7 +7,6 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE StrictData #-}
-{-# OPTIONS_GHC -Wno-unused-imports #-}
 
 -- | Every operation of the Docker Engine API v1.44 as a function,
 -- named after its operation id. Its path parameters come first, then

@@ -1,4 +1,4 @@
-.PHONY: build generate repl test release help
+.PHONY: build generate repl test test-integration release help
 
 .DEFAULT_GOAL = help
 
@@ -23,8 +23,12 @@ generate:
 repl:
 	@stack repl
 
-## Run tests. Example RUN_INTEGRATION_TESTS=1 make test
+## Run the tests that need no daemon
 test:
+	@stack test
+
+## Run every test, against a running Docker
+test-integration:
 	@RUN_INTEGRATION_TESTS=1 stack test
 
 ## Cut new release

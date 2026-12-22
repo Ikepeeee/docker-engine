@@ -113,7 +113,6 @@ import           Data.Aeson.Types    (emptyObject, defaultOptions, fieldLabelMod
 import           Data.Char           (isAlphaNum, toUpper)
 import qualified Data.HashMap.Strict as HM
 import           Data.Maybe          (fromMaybe)
-import           Data.Monoid         ((<>))
 import           Data.Scientific     (floatingOrInteger)
 import           Data.Text           (Text)
 import qualified Data.Text           as T
@@ -357,11 +356,11 @@ data DockerVersion = DockerVersion {
 
 instance ToJSON DockerVersion where
     toJSON = genericToJSON defaultOptions {
-         fieldLabelModifier = (\(x:xs) -> toUpper x : xs)}
+         fieldLabelModifier = upperFirst}
 
 instance FromJSON DockerVersion where
     parseJSON = genericParseJSON defaultOptions {
-            fieldLabelModifier = (\(x:xs) -> toUpper x : xs)}
+            fieldLabelModifier = upperFirst}
 
 instance FromJSON ContainerDetails where
     parseJSON v@(JSON.Object o) = do
@@ -374,7 +373,7 @@ instance FromJSON ContainerDetails where
         hostnamePath <- o .: "HostnamePath"
         hostsPath <- o .: "HostsPath"
         logPath <- o .: "LogPath"
-        id <- parseJSON v
+        cid <- parseJSON v
         image <- o .: "Image"
         mountLabel <- o .: "MountLabel"
         name <- o .: "Name"
@@ -385,7 +384,7 @@ instance FromJSON ContainerDetails where
         restartCount <- o .: "RestartCount"
         state <- o .: "State"
         mounts <- o .: "Mounts"
-        return $ ContainerDetails appArmor args config created driver hostConfig hostnamePath hostsPath logPath id image mountLabel name networkSettings path processLabel resolveConfPath restartCount state mounts
+        return $ ContainerDetails appArmor args config created driver hostConfig hostnamePath hostsPath logPath cid image mountLabel name networkSettings path processLabel resolveConfPath restartCount state mounts
     parseJSON _ = fail "ContainerDetails is not an object"
 
 instance ToJSON ContainerID where
@@ -397,8 +396,8 @@ instance FromJSON ContainerID where
         case toContainerID cid of
             Nothing ->
                 fail "Invalid ContainerID"
-            Just cid ->
-                return cid
+            Just parsed ->
+                return parsed
     parseJSON _ = fail "ContainerID is not an object."
 
 instance ToJSON ImageID where
@@ -552,8 +551,8 @@ instance FromJSON Container where
                 <*> (v .: "NetworkSettings" >>= parseNetworks)
                 <*> (v .: "Mounts")
             where
-                parseNetworks (JSON.Object v) =
-                    (v .: "Networks") >>= parseJSON
+                parseNetworks (JSON.Object n) =
+                    (n .: "Networks") >>= parseJSON
                 parseNetworks _ = fail "Container NetworkSettings: Not a JSON object."
         parseJSON _ = fail "Container: Not a JSON object."
 
@@ -901,7 +900,7 @@ newtype Volume = Volume FilePath deriving (Eq, Show)
 instance {-# OVERLAPPING #-} ToJSON [Volume] where
     toJSON [] = emptyObject
     toJSON (v:vs) = toJsonKey (v:vs) getKey
-        where getKey (Volume v) = v
+        where getKey (Volume path) = path
 
 instance {-# OVERLAPPING #-} FromJSON [Volume] where
 #if MIN_VERSION_aeson(2,0,0)
@@ -934,11 +933,11 @@ data Device = Device {
 
 instance ToJSON Device where
     toJSON = genericToJSON defaultOptions {
-         fieldLabelModifier = (\(x:xs) -> toUpper x : xs)}
+         fieldLabelModifier = upperFirst}
 
 instance FromJSON Device where
     parseJSON = genericParseJSON defaultOptions {
-            fieldLabelModifier = (\(x:xs) -> toUpper x : xs)}
+            fieldLabelModifier = upperFirst}
 
 type ContainerName = Text
 
@@ -1184,8 +1183,8 @@ instance {-# OVERLAPPING #-} FromJSON [PortBinding] where
 instance {-# OVERLAPPING #-} ToJSON [PortBinding] where
     toJSON [] = emptyObject
     toJSON (p:ps) = toJsonKeyVal (p:ps) key val
-        where key p =  T.unpack $ portAndType2Text (containerPort p) (portType p)
-              val p =  hostPorts p
+        where key b =  T.unpack $ portAndType2Text (containerPort b) (portType b)
+              val b =  hostPorts b
 
 data HostPort = HostPort {
       hostIp   :: Text
@@ -1449,11 +1448,11 @@ data ContainerResources = ContainerResources {
 
 -- instance ToJSON ContainerResources where
 --     toJSON = genericToJSON defaultOptions {
---          fieldLabelModifier = (\(x:xs) -> toUpper x : xs)}
+--          fieldLabelModifier = upperFirst}
 
 instance FromJSON ContainerResources where
     parseJSON = genericParseJSON defaultOptions {
-        fieldLabelModifier = (\(x:xs) -> toUpper x : xs)}
+        fieldLabelModifier = upperFirst}
 
 type Port = Integer
 
@@ -1508,7 +1507,7 @@ instance {-# OVERLAPPING #-} FromJSON [ExposedPort] where
 instance {-# OVERLAPPING #-} ToJSON [ExposedPort] where
     toJSON [] = emptyObject
     toJSON (p:ps) = toJsonKey (p:ps) key
-        where key (ExposedPort p t) = show p <> slash <> show t
+        where key (ExposedPort port t) = show port <> slash <> show t
               slash = T.unpack "/"
 
 data Entrypoint = Entrypoint [T.Text] deriving (Eq, Show, Generic)
@@ -1555,7 +1554,7 @@ data ContainerConfig = ContainerConfig {
 
 instance ToJSON ContainerConfig where
     toJSON = genericToJSON defaultOptions {
-         fieldLabelModifier = (\(x:xs) -> toUpper x : xs)}
+         fieldLabelModifier = upperFirst}
 
 instance FromJSON ContainerConfig where
     parseJSON (JSON.Object o) = do
@@ -1627,3 +1626,8 @@ toHashMap = KM.toHashMapText
 toHashMap :: HM.HashMap T.Text v -> HM.HashMap T.Text v
 toHashMap = id
 #endif
+
+-- | The string with its first letter upper case, for JSON field names.
+upperFirst :: String -> String
+upperFirst (x : xs) = toUpper x : xs
+upperFirst [] = []

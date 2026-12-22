@@ -456,6 +456,20 @@ enumFromText n = lowerFirst n <> "FromText"
 quote :: Text -> Text
 quote t = "\"" <> T.concatMap (\c -> if c `elem` ("\\\"" :: String) then T.pack ['\\', c] else T.singleton c) t <> "\""
 
+-- | An import of those of the names that are used, or none.
+importsOf :: Text -> [Text] -> [Text] -> [Text]
+importsOf modName names used = case filter (`elem` used) names of
+  [] -> []
+  some -> ["import " <> modName <> " (" <> T.intercalate ", " some <> ")"]
+
+-- | The type constructors a type's rendering uses.
+tyNames :: Ty -> [Text]
+tyNames = \case
+  TList t -> tyNames t
+  TMap t -> "Map" : tyNames t
+  TMaybe t -> tyNames t
+  t -> [renderTy t]
+
 renderTypesModule :: Text -> Text -> Map.Map Text Decl -> Text
 renderTypesModule version source decls =
   T.unlines $
@@ -463,7 +477,6 @@ renderTypesModule version source decls =
       <> [ "{-# LANGUAGE DeriveGeneric #-}",
            "{-# LANGUAGE OverloadedStrings #-}",
            "{-# LANGUAGE StrictData #-}",
-           "{-# OPTIONS_GHC -Wno-unused-imports #-}",
            "",
            "-- | The types of the Docker Engine API " <> version <> ", as its Swagger",
            "-- definition gives them. A field the definition does not require is a",
@@ -472,16 +485,20 @@ renderTypesModule version source decls =
            "-- list, and conversions to and from its text. Fields are strict.",
            "module Docker.Engine.Types where",
            "",
-           "import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))",
-           "import Data.Int (Int32, Int64)",
-           "import Data.Map.Strict (Map)",
-           "import Data.Maybe (catMaybes)",
-           "import Data.Text (Text)",
-           "import Data.Word (Word16, Word32, Word64, Word8)",
-           "import GHC.Generics (Generic)",
+           "import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))"
+         ]
+      <> importsOf "Data.Int" ["Int32", "Int64"] used
+      <> ["import Data.Map.Strict (Map)" | "Map" `elem` used]
+      <> [ "import Data.Maybe (catMaybes)",
+           "import Data.Text (Text)"
+         ]
+      <> importsOf "Data.Word" ["Word8", "Word16", "Word32", "Word64"] used
+      <> [ "import GHC.Generics (Generic)",
            ""
          ]
       <> concat [renderDecl n d <> [""] | (n, d) <- Map.toList decls]
+  where
+    used = concat [concatMap (tyNames . fieldTy) fs | Record _ fs <- Map.elems decls] <> concat [tyNames t | Synonym _ t <- Map.elems decls]
 
 generatedHeader :: Text -> [Text]
 generatedHeader source =

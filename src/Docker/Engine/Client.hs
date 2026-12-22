@@ -42,10 +42,18 @@ module Docker.Engine.Client
     -- * Errors
     DockerError (..),
     dockerErrorStatus,
+    dockerErrorMessage,
+    dockerErrorRequest,
+    isNotFound,
+    isConflict,
+    orNotFound,
+    ignoreNotFound,
   )
 where
 
-import           Control.Exception         (bracketOnError, throwIO, try)
+import           Control.Exception         (bracketOnError, throwIO, try,
+                                            tryJust)
+import           Control.Monad             (void)
 import           Data.ByteString           (ByteString)
 import qualified Data.ByteString.Lazy      as BL
 import           Data.Int                  (Int64)
@@ -171,7 +179,7 @@ clientFromEnv :: IO Client
 clientFromEnv = do
   endpoint <- endpointFromEnv lookupEnv >>= either (throwIO . DockerConfigError) pure
   client <- case endpoint of
-    UnixSocket path -> unixClient path
+    UnixSocket socket -> unixClient socket
     Http url -> httpClient url
   version <- lookupEnv "DOCKER_API_VERSION"
   pure $ case version of
@@ -180,3 +188,23 @@ clientFromEnv = do
   where
     dropV ('v' : rest) = Just rest
     dropV _ = Nothing
+
+-- | Whether the daemon answered 404: no such container, image, network,
+-- volume or exec.
+isNotFound :: DockerError -> Bool
+isNotFound e = dockerErrorStatus e == Just 404
+
+-- | Whether the daemon answered 409. That means more than one thing: a
+-- name already in use, or a container that is not running (as of an
+-- exec), so read 'dockerErrorMessage' where it matters.
+isConflict :: DockerError -> Bool
+isConflict e = dockerErrorStatus e == Just 409
+
+-- | The action's result, or Nothing if the daemon answered 404, as of
+-- inspecting what may not exist.
+orNotFound :: IO a -> IO (Maybe a)
+orNotFound act = either (const Nothing) Just <$> tryJust (\e -> if isNotFound e then Just () else Nothing) act
+
+-- | Run the action, ignoring a 404, as when cleaning up what may be gone.
+ignoreNotFound :: IO a -> IO ()
+ignoreNotFound = void . orNotFound

@@ -309,7 +309,6 @@ renderOperationsModule version source ops =
       <> [ "{-# LANGUAGE DeriveGeneric #-}",
            "{-# LANGUAGE OverloadedStrings #-}",
            "{-# LANGUAGE StrictData #-}",
-           "{-# OPTIONS_GHC -Wno-unused-imports #-}",
            "",
            "-- | Every operation of the Docker Engine API " <> version <> " as a function,",
            "-- named after its operation id. Its path parameters come first, then",

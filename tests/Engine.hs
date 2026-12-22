@@ -1,4 +1,5 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings   #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- | Integration tests of "Docker.Engine" against a running daemon: the
 -- generated operations reach their endpoints, and what the daemon answers
@@ -6,8 +7,9 @@
 module Engine (engineTests) where
 
 import           Control.Exception     (bracket, throwIO, try)
+import qualified Data.ByteString.Lazy  as BL
+import           Data.IORef            (modifyIORef', newIORef, readIORef)
 import qualified Data.Aeson            as JSON
-import qualified Data.ByteString.Char8 as BC
 import qualified Data.Map.Strict       as Map
 import           Data.Maybe            (mapMaybe)
 import qualified Data.Text             as T
@@ -68,6 +70,9 @@ engineTests getClient =
           out <- containerLogs c cid mkContainerLogsParams {containerLogsParamsStdout = Just True, containerLogsParamsStderr = Just True}
             (readFrames . streamRead)
           out @?= [(Stdout, "123\n")]
+          split <- containerLogs c cid mkContainerLogsParams {containerLogsParamsStdout = Just True, containerLogsParamsStderr = Just True}
+            (readStdoutStderr False)
+          split @?= ("123\n", "")
           info <- containerInspect c cid mkContainerInspectParams
           let config = containerInspectResponseConfig info
           (config >>= containerConfigLabels >>= Map.lookup "test") @?= Just "docker-engine"
@@ -117,6 +122,15 @@ engineTests getClient =
           (readJsonLines . streamRead)
         assertBool "some progress" (not (null messages))
         mapMaybe progressError (messages :: [JSON.Value]) @?= []
+    , testCase "pull an image, each typed progress message as it comes" $ do
+        c <- getClient
+        seen <- newIORef (0 :: Int)
+        imageCreate c Nothing mkImageCreateParams
+          { imageCreateParamsFromImage = Just "hello-world"
+          , imageCreateParamsTag = Just "latest"
+          }
+          (eachProgress (\(_ :: CreateImageInfo) -> modifyIORef' seen (+ 1)))
+        readIORef seen >>= assertBool "some progress" . (> 0)
     , testCase "build an image with build args and labels" $ do
         c <- getClient
         let dockerfile = "FROM docker-hs/test:latest\nARG GREETING\nLABEL greeting=$GREETING\n"
@@ -130,7 +144,9 @@ engineTests getClient =
           , imageBuildParamsRm = Just True
           }
           (readJsonLines . streamRead)
-        mapMaybe progressError (messages :: [JSON.Value]) @?= []
+        mapMaybe progressError (messages :: [BuildInfo]) @?= []
+        -- The built image's id is in the aux message.
+        assertBool "an image id" (not (null (mapMaybe (\m -> buildInfoAux m >>= imageIDID) messages)))
         image <- imageInspect c tag
         let labels = imageInspectConfig image >>= imageConfigLabels
         (labels >>= Map.lookup "greeting") @?= Just "hello"
@@ -143,12 +159,27 @@ engineTests getClient =
           { imageCreateParamsFromImage = Just "docker-engine-test/no-such-image"
           , imageCreateParamsTag = Just "latest"
           }
-          (readJsonLines . streamRead)
+          (eachProgress (\(_ :: CreateImageInfo) -> pure ()))
         case r of
           -- The daemon may refuse before streaming, or stream the error.
           Left (DockerStatusError _ _ _) -> pure ()
+          Left (DockerProgressError _ _) -> pure ()
           Left e -> assertFailure ("another error: " ++ show e)
-          Right messages -> assertBool "an error in the stream" (not (null (mapMaybe progressError (messages :: [JSON.Value]))))
+          Right () -> assertFailure "the pull did not fail"
+    , testCase "copy a file into a container and out again" $ do
+        c <- getClient
+        withContainer c $ \cid -> do
+          name <- either (assertFailure . show) pure (Tar.toTarPath False "greeting.txt")
+          putContainerArchive c cid (bodyBytes (Tar.write [Tar.fileEntry name "hello\n"])) (mkPutContainerArchiveParams "/tmp")
+          out <- containerArchive c cid (mkContainerArchiveParams "/tmp/greeting.txt") (readAll . streamRead)
+          -- Not gzipped, though http-client would ask for it.
+          case Tar.foldEntries (:) [] (const []) (Tar.read (BL.fromStrict out)) of
+            [entry] | Tar.NormalFile content _ <- Tar.entryContent entry -> content @?= "hello\n"
+            other -> assertFailure ("entries: " ++ show (length other))
+    , testCase "a missing container is Nothing with orNotFound" $ do
+        c <- getClient
+        orNotFound (containerInspect c "docker-engine-no-such-container" mkContainerInspectParams) >>= (@?= Nothing) . fmap (const ())
+        ignoreNotFound (containerDelete c "docker-engine-no-such-container" mkContainerDeleteParams)
     ]
 
 -- | Create a container of the test image, which echoes $TEST, labelled,

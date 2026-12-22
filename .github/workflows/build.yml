@@ -48,8 +48,9 @@ jobs:
       - name: Install dependencies
         run: $STACK build --test --only-dependencies --fast
 
+      # No warnings, in the library, its tests or the generator.
       - name: Build
-        run: $STACK build --fast --test --no-run-tests
+        run: $STACK build --fast --test --no-run-tests --ghc-options -Werror
 
       - name: Generated modules match the spec
         if: matrix.generated
@@ -58,4 +59,4 @@ jobs:
           git diff --exit-code src/Docker/Engine/Types.hs src/Docker/Engine/Operations.hs
 
       - name: Test
-        run: RUN_INTEGRATION_TESTS=1 $STACK test --fast
+        run: RUN_INTEGRATION_TESTS=1 $STACK test --fast --ghc-options -Werror
