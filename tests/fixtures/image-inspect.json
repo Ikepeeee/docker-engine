@@ -1,0 +1,56 @@
+{
+  "Architecture": "arm64",
+  "Author": "",
+  "Comment": "buildkit.dockerfile.v0",
+  "Config": {
+    "AttachStderr": false,
+    "AttachStdin": false,
+    "AttachStdout": false,
+    "Cmd": [
+      "/bin/sh"
+    ],
+    "Domainname": "",
+    "Entrypoint": null,
+    "Env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    ],
+    "Hostname": "",
+    "Image": "",
+    "Labels": null,
+    "OnBuild": null,
+    "OpenStdin": false,
+    "StdinOnce": false,
+    "Tty": false,
+    "User": "",
+    "Volumes": null,
+    "WorkingDir": "/"
+  },
+  "Container": "",
+  "ContainerConfig": null,
+  "Created": "2026-04-16T23:53:24.896953537Z",
+  "DockerVersion": "",
+  "GraphDriver": {
+    "Data": null,
+    "Name": "overlayfs"
+  },
+  "Id": "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+  "Metadata": {
+    "LastTagTime": "2026-12-22T16:12:26.164294527Z"
+  },
+  "Os": "linux",
+  "Parent": "",
+  "RepoDigests": [
+    "alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc"
+  ],
+  "RepoTags": [
+    "alpine:3.20"
+  ],
+  "RootFS": {
+    "Layers": [
+      "sha256:88b4fba61c4c714a2fc173ddf7e9324a257304696830bf41ad28ecc58c11c95f"
+    ],
+    "Type": "layers"
+  },
+  "Size": 13580309,
+  "Variant": "v8"
+}

@@ -1,0 +1,61 @@
+[
+  {
+    "Id": "a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2",
+    "Names": [
+      "/docker-engine-fixture"
+    ],
+    "Image": "alpine:3.20",
+    "ImageID": "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+    "Command": "sleep 300",
+    "Created": 1797955946,
+    "Ports": [
+      {
+        "IP": "127.0.0.1",
+        "PrivatePort": 80,
+        "PublicPort": 32768,
+        "Type": "tcp"
+      }
+    ],
+    "Labels": {
+      "docker-engine-fixture": "1"
+    },
+    "State": "running",
+    "Status": "Up 2 seconds (healthy)",
+    "HostConfig": {
+      "NetworkMode": "bridge"
+    },
+    "NetworkSettings": {
+      "Networks": {
+        "docker-engine-fixture": {
+          "IPAMConfig": null,
+          "Links": null,
+          "Aliases": null,
+          "DriverOpts": null,
+          "GwPriority": 0,
+          "NetworkID": "bfc32d17ec4b939c1786c378a9650a2612bfa773c8799f47a75392f4e73f7b79",
+          "EndpointID": "96f44207dd83603e449d262491f8575a847779460ccae1ca2e4396c354b0a2b9",
+          "Gateway": "172.31.250.1",
+          "IPAddress": "172.31.250.2",
+          "hostAddress": "ba:af:d6:98:c3:d5",
+          "IPPrefixLen": 24,
+          "IPv6Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "DNSNames": null
+        }
+      }
+    },
+    "Mounts": [
+      {
+        "Type": "volume",
+        "Name": "docker-engine-fixture",
+        "Source": "/var/lib/docker/volumes/docker-engine-fixture/_data",
+        "Destination": "/data",
+        "Driver": "local",
+        "Mode": "z",
+        "RW": true,
+        "Propagation": ""
+      }
+    ]
+  }
+]

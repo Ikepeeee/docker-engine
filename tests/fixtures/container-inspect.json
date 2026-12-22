@@ -1,0 +1,251 @@
+{
+  "Id": "a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2",
+  "Created": "2026-12-22T16:12:26.507117444Z",
+  "Path": "sleep",
+  "Args": [
+    "300"
+  ],
+  "State": {
+    "Status": "running",
+    "Running": true,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 27881,
+    "ExitCode": 0,
+    "Error": "",
+    "StartedAt": "2026-12-22T16:12:26.526931444Z",
+    "FinishedAt": "0001-01-01T00:00:00Z",
+    "Health": {
+      "Status": "healthy",
+      "FailingStreak": 0,
+      "Log": [
+        {
+          "Start": "2026-12-23T01:12:27.62004757+09:00",
+          "End": "2026-12-23T01:12:27.653385361+09:00",
+          "ExitCode": 0,
+          "Output": ""
+        },
+        {
+          "Start": "2026-12-23T01:12:28.65961982+09:00",
+          "End": "2026-12-23T01:12:28.693254029+09:00",
+          "ExitCode": 0,
+          "Output": ""
+        }
+      ]
+    }
+  },
+  "Image": "sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+  "ResolvConfPath": "/var/lib/docker/containers/a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2/resolv.conf",
+  "HostnamePath": "/var/lib/docker/containers/a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2/hostname",
+  "HostsPath": "/var/lib/docker/containers/a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2/hosts",
+  "LogPath": "/var/lib/docker/containers/a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2/a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2-json.log",
+  "Name": "/docker-engine-fixture",
+  "RestartCount": 0,
+  "Driver": "overlayfs",
+  "Platform": "linux",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "",
+  "ExecIDs": null,
+  "HostConfig": {
+    "Binds": null,
+    "ContainerIDFile": "",
+    "LogConfig": {
+      "Type": "json-file",
+      "Config": {}
+    },
+    "NetworkMode": "bridge",
+    "PortBindings": {
+      "80/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": ""
+        }
+      ]
+    },
+    "RestartPolicy": {
+      "Name": "no",
+      "MaximumRetryCount": 0
+    },
+    "AutoRemove": false,
+    "VolumeDriver": "",
+    "VolumesFrom": null,
+    "ConsoleSize": [
+      0,
+      0
+    ],
+    "CapAdd": null,
+    "CapDrop": null,
+    "CgroupnsMode": "private",
+    "Dns": null,
+    "DnsOptions": null,
+    "DnsSearch": null,
+    "ExtraHosts": null,
+    "GroupAdd": null,
+    "IpcMode": "private",
+    "Cgroup": "",
+    "Links": null,
+    "OomScoreAdj": 0,
+    "PidMode": "",
+    "Privileged": false,
+    "PublishAllPorts": false,
+    "ReadonlyRootfs": false,
+    "SecurityOpt": null,
+    "UTSMode": "",
+    "UsernsMode": "",
+    "ShmSize": 67108864,
+    "Runtime": "runc",
+    "Isolation": "",
+    "CpuShares": 0,
+    "Memory": 67108864,
+    "NanoCpus": 0,
+    "CgroupParent": "",
+    "BlkioWeight": 0,
+    "BlkioWeightDevice": null,
+    "BlkioDeviceReadBps": null,
+    "BlkioDeviceWriteBps": null,
+    "BlkioDeviceReadIOps": null,
+    "BlkioDeviceWriteIOps": null,
+    "CpuPeriod": 0,
+    "CpuQuota": 0,
+    "CpuRealtimePeriod": 0,
+    "CpuRealtimeRuntime": 0,
+    "CpusetCpus": "",
+    "CpusetMems": "",
+    "Devices": null,
+    "DeviceCgroupRules": null,
+    "DeviceRequests": null,
+    "MemoryReservation": 0,
+    "MemorySwap": 134217728,
+    "MemorySwappiness": null,
+    "OomKillDisable": null,
+    "PidsLimit": null,
+    "Ulimits": null,
+    "CpuCount": 0,
+    "CpuPercent": 0,
+    "IOMaximumIOps": 0,
+    "IOMaximumBandwidth": 0,
+    "Mounts": [
+      {
+        "Type": "volume",
+        "Source": "docker-engine-fixture",
+        "Target": "/data"
+      }
+    ],
+    "MaskedPaths": [
+      "/proc/acpi",
+      "/proc/asound",
+      "/proc/interrupts",
+      "/proc/kcore",
+      "/proc/keys",
+      "/proc/latency_stats",
+      "/proc/sched_debug",
+      "/proc/scsi",
+      "/proc/timer_list",
+      "/proc/timer_stats",
+      "/sys/devices/virtual/powercap",
+      "/sys/firmware"
+    ],
+    "ReadonlyPaths": [
+      "/proc/bus",
+      "/proc/fs",
+      "/proc/irq",
+      "/proc/sys",
+      "/proc/sysrq-trigger"
+    ]
+  },
+  "GraphDriver": {
+    "Data": null,
+    "Name": "overlayfs"
+  },
+  "SizeRw": 16384,
+  "SizeRootFs": 9523200,
+  "Mounts": [
+    {
+      "Type": "volume",
+      "Name": "docker-engine-fixture",
+      "Source": "/var/lib/docker/volumes/docker-engine-fixture/_data",
+      "Destination": "/data",
+      "Driver": "local",
+      "Mode": "z",
+      "RW": true,
+      "Propagation": ""
+    }
+  ],
+  "Config": {
+    "Hostname": "a05a62c4ed70",
+    "Domainname": "",
+    "User": "",
+    "AttachStdin": false,
+    "AttachStdout": false,
+    "AttachStderr": false,
+    "ExposedPorts": {
+      "80/tcp": {}
+    },
+    "Tty": false,
+    "OpenStdin": false,
+    "StdinOnce": false,
+    "Env": [
+      "GREETING=hello",
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    ],
+    "Cmd": [
+      "sleep",
+      "300"
+    ],
+    "Healthcheck": {
+      "Test": [
+        "CMD",
+        "true"
+      ],
+      "Interval": 1000000000
+    },
+    "Image": "alpine:3.20",
+    "Volumes": null,
+    "WorkingDir": "/",
+    "Entrypoint": null,
+    "Labels": {
+      "docker-engine-fixture": "1"
+    }
+  },
+  "NetworkSettings": {
+    "SandboxID": "07ffdc80743d2ddf3eebf2f5e7448ea787a41853f9eedd5e375d8480ef240bba",
+    "SandboxKey": "/var/run/docker/netns/07ffdc80743d",
+    "Ports": {
+      "80/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "32768"
+        }
+      ]
+    },
+    "Networks": {
+      "docker-engine-fixture": {
+        "IPAMConfig": null,
+        "Links": null,
+        "Aliases": [
+          "fixture",
+          "a05a62c4ed70"
+        ],
+        "DriverOpts": null,
+        "GwPriority": 0,
+        "NetworkID": "bfc32d17ec4b939c1786c378a9650a2612bfa773c8799f47a75392f4e73f7b79",
+        "EndpointID": "96f44207dd83603e449d262491f8575a847779460ccae1ca2e4396c354b0a2b9",
+        "Gateway": "172.31.250.1",
+        "IPAddress": "172.31.250.2",
+        "hostAddress": "ba:af:d6:98:c3:d5",
+        "IPPrefixLen": 24,
+        "IPv6Gateway": "",
+        "GlobalIPv6Address": "",
+        "GlobalIPv6PrefixLen": 0,
+        "DNSNames": [
+          "docker-engine-fixture",
+          "fixture",
+          "a05a62c4ed70"
+        ]
+      }
+    }
+  }
+}

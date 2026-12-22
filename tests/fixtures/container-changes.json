@@ -1,0 +1,14 @@
+[
+  {
+    "Path": "/data",
+    "Kind": 1
+  },
+  {
+    "Path": "/tmp",
+    "Kind": 0
+  },
+  {
+    "Path": "/tmp/hi",
+    "Kind": 1
+  }
+]

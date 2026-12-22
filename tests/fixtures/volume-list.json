@@ -1,0 +1,16 @@
+{
+  "Volumes": [
+    {
+      "CreatedAt": "2026-12-23T01:12:26+09:00",
+      "Driver": "local",
+      "Labels": {
+        "docker-engine-fixture": "1"
+      },
+      "Mountpoint": "/var/lib/docker/volumes/docker-engine-fixture/_data",
+      "Name": "docker-engine-fixture",
+      "Options": null,
+      "Scope": "local"
+    }
+  ],
+  "Warnings": null
+}

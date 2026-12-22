@@ -20,6 +20,8 @@ category:            Network
 build-type:          Simple
 extra-doc-files:     README.md, CHANGELOG.md, spec/NOTICE, spec/README.md
 extra-source-files:  tests/Dockerfile
+                     tests/fixtures/*.json
+                     tests/fixtures/*.jsonl
 stability:           experimental
 tested-with:         GHC == 9.6.7 || == 9.8.4 || == 9.10.3
 
@@ -40,6 +42,8 @@ library
                      , bytestring >= 0.11.5 && < 0.13
                      , case-insensitive ^>= 1.2.1
                      , containers >= 0.6.7 && < 0.8
+                     , deepseq >= 1.4.8 && < 1.6
+                     , hashable >= 1.4.4 && < 1.6
                      , http-client ^>= 0.7.19
                      , http-types ^>= 0.12.4
                      , network >= 3.1.4 && < 3.3
@@ -54,6 +58,8 @@ test-suite docker-engine-tests
                        , base64-bytestring ^>= 1.2.1
                        , bytestring >= 0.11.5 && < 0.13
                        , containers >= 0.6.7 && < 0.8
+                       , deepseq >= 1.4.8 && < 1.6
+                       , hashable >= 1.4.4 && < 1.6
                        , http-client ^>= 0.7.19
                        , process >= 1.6.17 && < 1.7
                        , tar >= 0.5.1 && < 0.7
@@ -62,7 +68,7 @@ test-suite docker-engine-tests
                        , text >= 2.0.2 && < 2.2
     type:                exitcode-stdio-1.0
     main-is:             Main.hs
-    other-modules:       Engine, Offline, Simple
+    other-modules:       Engine, Fixtures, Offline, Simple
     hs-source-dirs:      tests
     default-language:    Haskell2010
     ghc-options:         -Wall

@@ -326,6 +326,7 @@ renderOperationsModule version source ops =
            "-- written.",
            "module Docker.Engine.Operations where",
            "",
+           "import Control.DeepSeq (NFData (..))",
            "import Data.Aeson (Value)",
            "import Data.Int (Int64)",
            "import Data.Map.Strict (Map)",

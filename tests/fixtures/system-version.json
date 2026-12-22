@@ -1,0 +1,54 @@
+{
+  "Platform": {
+    "Name": ""
+  },
+  "Version": "29.9.2",
+  "ApiVersion": "1.56",
+  "MinAPIVersion": "1.41",
+  "Os": "linux",
+  "Arch": "arm64",
+  "Components": [
+    {
+      "Name": "Engine",
+      "Version": "29.9.2",
+      "Details": {
+        "ApiVersion": "1.56",
+        "Arch": "arm64",
+        "BuildTime": "2026-10-22T17:52:43.000000000+00:00",
+        "Experimental": "false",
+        "GitCommit": "0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c",
+        "GoVersion": "go1.26.9",
+        "KernelVersion": "6.18.60-0-virt",
+        "MinAPIVersion": "1.41",
+        "Module": "github.com/moby/moby/v2",
+        "ModuleVersion": "v2.0.0+unknown",
+        "Os": "linux"
+      }
+    },
+    {
+      "Name": "containerd",
+      "Version": "v2.3.7",
+      "Details": {
+        "GitCommit": "6f589cf13dc01a5b493911355427e05b2ff005d7"
+      }
+    },
+    {
+      "Name": "runc",
+      "Version": "1.4.3",
+      "Details": {
+        "GitCommit": "bb14dabeb7185bb72c8c86735d090dcb20f36587"
+      }
+    },
+    {
+      "Name": "docker-init",
+      "Version": "0.19.0",
+      "Details": {
+        "GitCommit": ""
+      }
+    }
+  ],
+  "GitCommit": "0367cbeb49b9d98cb0b4f51e95f7b54b4803e76c",
+  "GoVersion": "go1.26.9",
+  "KernelVersion": "6.18.60-0-virt",
+  "BuildTime": "2026-10-22T17:52:43.000000000+00:00"
+}

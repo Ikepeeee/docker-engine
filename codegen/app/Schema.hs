@@ -395,7 +395,14 @@ renderDecl name = \case
            "  parseJSON = withText " <> quote name <> " (pure . " <> name <> ")",
            "",
            "instance ToJSON " <> name <> " where",
-           "  toJSON = String . " <> enumToText name
+           "  toJSON = String . " <> enumToText name,
+           "  toEncoding = toEncoding . " <> enumToText name,
+           "",
+           "instance NFData " <> name <> " where",
+           "  rnf (" <> name <> " t) = rnf t",
+           "",
+           "instance Hashable " <> name <> " where",
+           "  hashWithSalt salt (" <> name <> " t) = hashWithSalt salt t"
          ]
   Enum doc cs ->
     haddock "" doc
@@ -410,6 +417,9 @@ renderDecl name = \case
            ""
          ]
       <> ["instance Eq " <> name <> " where", "  a == b = " <> toText <> " a == " <> toText <> " b", ""]
+      <> ["-- | By the values' text, as '==' compares them.", "instance Ord " <> name <> " where", "  compare = comparing " <> toText, ""]
+      <> ["instance NFData " <> name <> " where", "  rnf = rnf . " <> toText, ""]
+      <> ["instance Hashable " <> name <> " where", "  hashWithSalt salt = hashWithSalt salt . " <> toText, ""]
       <> ["-- | The value as the API writes it.", toText <> " :: " <> name <> " -> Text", toText <> " x = case x of"]
       <> ["  " <> c <> " -> " <> quote v | (c, v) <- cs]
       <> ["  " <> name <> "Other other -> other", ""]
@@ -417,7 +427,7 @@ renderDecl name = \case
       <> ["  " <> quote v <> " -> " <> c | (c, v) <- cs]
       <> ["  other -> " <> name <> "Other other", ""]
       <> ["instance FromJSON " <> name <> " where", "  parseJSON = withText " <> quote name <> " (pure . " <> fromText <> ")", ""]
-      <> ["instance ToJSON " <> name <> " where", "  toJSON = String . " <> toText]
+      <> ["instance ToJSON " <> name <> " where", "  toJSON = String . " <> toText, "  toEncoding = toEncoding . " <> toText]
     where
       toText = enumToText name
       fromText = enumFromText name
@@ -427,6 +437,8 @@ renderDecl name = \case
       <> zipWith (\i f -> "      " <> (if i == (0 :: Int) then "<$> " else "<*> ") <> "o " <> getter f) [0 ..] fs
       <> ["", "instance ToJSON " <> name <> " where", "  toJSON x =", "    object $", "      catMaybes"]
       <> zipWith (\i f -> "        " <> (if i == (0 :: Int) then "[ " else ", ") <> setter f) [0 ..] fs
+      <> ["        ]", "  toEncoding x =", "    pairs $", "      mconcat"]
+      <> zipWith (\i f -> "        " <> (if i == (0 :: Int) then "[ " else ", ") <> series f) [0 ..] fs
       <> ["        ]"]
   where
     getter f = case fieldTy f of
@@ -436,6 +448,9 @@ renderDecl name = \case
       TList _ -> ".:? " <> quote (fieldKey f) <> " .!= mempty"
       TMap _ -> ".:? " <> quote (fieldKey f) <> " .!= mempty"
       _ -> ".: " <> quote (fieldKey f)
+    series f = case fieldTy f of
+      TMaybe _ -> "maybe mempty (" <> quote (fieldKey f) <> " .=) (" <> fieldName f <> " x)"
+      _ -> quote (fieldKey f) <> " .= " <> fieldName f <> " x"
     setter f = case fieldTy f of
       TMaybe _ -> "(" <> quote (fieldKey f) <> " .=) <$> " <> fieldName f <> " x"
       _ -> "Just (" <> quote (fieldKey f) <> " .= " <> fieldName f <> " x)"
@@ -444,13 +459,16 @@ renderDecl name = \case
 renderRecord :: Text -> Maybe Text -> [Field] -> [Text]
 renderRecord name doc [] =
   haddock "" doc
-    <> ["data " <> name <> " = " <> name, "  deriving (Eq, Show, Generic)", ""]
+    <> ["data " <> name <> " = " <> name, "  deriving (Eq, Ord, Show, Generic)", "", "instance NFData " <> name <> " where", "  rnf " <> name <> " = ()", ""]
     <> ["-- | The '" <> name <> "', which has no fields yet.", "mk" <> name <> " :: " <> name, "mk" <> name <> " = " <> name, ""]
 renderRecord name doc fs =
   haddock "" doc
     <> ["data " <> name <> " = " <> name]
     <> concat (zipWith renderField [0 ..] fs)
-    <> ["  }", "  deriving (Eq, Show, Generic)", ""]
+    <> ["  }", "  deriving (Eq, Ord, Show, Generic)", ""]
+    <> ["instance NFData " <> name <> " where", "  rnf x ="]
+    <> zipWith (\i f -> "    " <> (if i == (0 :: Int) then "" else "`seq` ") <> "rnf (" <> fieldName f <> " x)") [0 ..] fs
+    <> [""]
     <> renderMk
   where
     -- A value with the required fields given and every other one Nothing,
@@ -515,11 +533,14 @@ renderTypesModule version source decls =
            "-- constructor. Fields are strict.",
            "module Docker.Engine.Types where",
            "",
-           "import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))"
+           "import Control.DeepSeq (NFData (..))",
+           "import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, pairs, withObject, withText, (.!=), (.:), (.:?), (.=))",
+           "import Data.Hashable (Hashable (..))"
          ]
       <> importsOf "Data.Int" ["Int32", "Int64"] used
       <> ["import Data.Map.Strict (Map)" | "Map" `elem` used]
       <> [ "import Data.Maybe (catMaybes)",
+           "import Data.Ord (comparing)",
            "import Data.String (IsString (..))",
            "import Data.Text (Text)",
            "import qualified Data.Text as T"
