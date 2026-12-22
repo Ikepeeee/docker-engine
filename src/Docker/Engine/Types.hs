@@ -12,14 +12,18 @@
 -- definition gives them. A field the definition does not require is a
 -- 'Maybe', and a required list or map that the daemon sends as null is
 -- read as empty. A string enum has a constructor for values it does not
--- list, and conversions to and from its text. Fields are strict.
+-- list, and conversions to and from its text. Each kind of id has a
+-- newtype, as 'ContainerId', built from a string literal or its
+-- constructor. Fields are strict.
 module Docker.Engine.Types where
 
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Maybe (catMaybes)
+import Data.String (IsString (..))
 import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Word (Word8, Word16, Word32, Word64)
 import GHC.Generics (Generic)
 
@@ -950,7 +954,7 @@ instance ToJSON Commit where
 
 data Config = Config
   { configCreatedAt :: Maybe Text
-  , configID :: Maybe Text
+  , configID :: Maybe ConfigId
   , configSpec :: Maybe ConfigSpec
   , configUpdatedAt :: Maybe Text
   , configVersion :: Maybe ObjectVersion
@@ -987,6 +991,23 @@ instance ToJSON Config where
         , ("UpdatedAt" .=) <$> configUpdatedAt x
         , ("Version" .=) <$> configVersion x
         ]
+
+-- | A swarm config\'s id, or its name.
+newtype ConfigId = ConfigId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+configIdToText :: ConfigId -> Text
+configIdToText (ConfigId t) = t
+
+instance IsString ConfigId where
+  fromString = ConfigId . T.pack
+
+instance FromJSON ConfigId where
+  parseJSON = withText "ConfigId" (pure . ConfigId)
+
+instance ToJSON ConfigId where
+  toJSON = String . configIdToText
 
 -- | The config-only network source to provide the configuration for
 -- this network.
@@ -1395,14 +1416,14 @@ instance ToJSON ContainerCreateRequest where
 -- | OK response to ContainerCreate operation
 data ContainerCreateResponse = ContainerCreateResponse
   { -- | The ID of the created container
-    containerCreateResponseId :: Text
+    containerCreateResponseId :: ContainerId
   , -- | Warnings encountered when creating the container
     containerCreateResponseWarnings :: [Text]
   }
   deriving (Eq, Show, Generic)
 
 -- | A 'ContainerCreateResponse' with the required fields given and the others 'Nothing'.
-mkContainerCreateResponse :: Text -> [Text] -> ContainerCreateResponse
+mkContainerCreateResponse :: ContainerId -> [Text] -> ContainerCreateResponse
 mkContainerCreateResponse x1 x2 =
   ContainerCreateResponse
     { containerCreateResponseId = x1
@@ -1423,29 +1444,46 @@ instance ToJSON ContainerCreateResponse where
         , Just ("Warnings" .= containerCreateResponseWarnings x)
         ]
 
+-- | A container\'s id, or its name.
+newtype ContainerId = ContainerId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+containerIdToText :: ContainerId -> Text
+containerIdToText (ContainerId t) = t
+
+instance IsString ContainerId where
+  fromString = ContainerId . T.pack
+
+instance FromJSON ContainerId where
+  parseJSON = withText "ContainerId" (pure . ContainerId)
+
+instance ToJSON ContainerId where
+  toJSON = String . containerIdToText
+
 data ContainerInspectResponse = ContainerInspectResponse
   { containerInspectResponseAppArmorProfile :: Maybe Text
   , -- | The arguments to the command being run
     containerInspectResponseArgs :: Maybe [Text]
-  , containerInspectResponseConfig :: Maybe ContainerConfig
+  , containerInspectResponseConfig :: ContainerConfig
   , -- | The time the container was created
-    containerInspectResponseCreated :: Maybe Text
+    containerInspectResponseCreated :: Text
   , containerInspectResponseDriver :: Maybe Text
   , -- | IDs of exec instances that are running in the container.
     containerInspectResponseExecIDs :: Maybe [Text]
   , containerInspectResponseGraphDriver :: Maybe GraphDriverData
-  , containerInspectResponseHostConfig :: Maybe HostConfig
+  , containerInspectResponseHostConfig :: HostConfig
   , containerInspectResponseHostnamePath :: Maybe Text
   , containerInspectResponseHostsPath :: Maybe Text
   , -- | The ID of the container
-    containerInspectResponseId :: Maybe Text
+    containerInspectResponseId :: ContainerId
   , -- | The container\'s image ID
-    containerInspectResponseImage :: Maybe Text
+    containerInspectResponseImage :: ImageRef
   , containerInspectResponseLogPath :: Maybe Text
   , containerInspectResponseMountLabel :: Maybe Text
   , containerInspectResponseMounts :: Maybe [MountPoint]
-  , containerInspectResponseName :: Maybe Text
-  , containerInspectResponseNetworkSettings :: Maybe NetworkSettings
+  , containerInspectResponseName :: Text
+  , containerInspectResponseNetworkSettings :: NetworkSettings
   , -- | The path to the command being run
     containerInspectResponsePath :: Maybe Text
   , containerInspectResponsePlatform :: Maybe Text
@@ -1457,31 +1495,31 @@ data ContainerInspectResponse = ContainerInspectResponse
   , -- | The size of files that have been created or changed by this
     -- container.
     containerInspectResponseSizeRw :: Maybe Int64
-  , containerInspectResponseState :: Maybe ContainerState
+  , containerInspectResponseState :: ContainerState
   }
   deriving (Eq, Show, Generic)
 
--- | A 'ContainerInspectResponse' with every field 'Nothing'.
-mkContainerInspectResponse :: ContainerInspectResponse
-mkContainerInspectResponse =
+-- | A 'ContainerInspectResponse' with the required fields given and the others 'Nothing'.
+mkContainerInspectResponse :: ContainerConfig -> Text -> HostConfig -> ContainerId -> ImageRef -> Text -> NetworkSettings -> ContainerState -> ContainerInspectResponse
+mkContainerInspectResponse x1 x2 x3 x4 x5 x6 x7 x8 =
   ContainerInspectResponse
     { containerInspectResponseAppArmorProfile = Nothing
     , containerInspectResponseArgs = Nothing
-    , containerInspectResponseConfig = Nothing
-    , containerInspectResponseCreated = Nothing
+    , containerInspectResponseConfig = x1
+    , containerInspectResponseCreated = x2
     , containerInspectResponseDriver = Nothing
     , containerInspectResponseExecIDs = Nothing
     , containerInspectResponseGraphDriver = Nothing
-    , containerInspectResponseHostConfig = Nothing
+    , containerInspectResponseHostConfig = x3
     , containerInspectResponseHostnamePath = Nothing
     , containerInspectResponseHostsPath = Nothing
-    , containerInspectResponseId = Nothing
-    , containerInspectResponseImage = Nothing
+    , containerInspectResponseId = x4
+    , containerInspectResponseImage = x5
     , containerInspectResponseLogPath = Nothing
     , containerInspectResponseMountLabel = Nothing
     , containerInspectResponseMounts = Nothing
-    , containerInspectResponseName = Nothing
-    , containerInspectResponseNetworkSettings = Nothing
+    , containerInspectResponseName = x6
+    , containerInspectResponseNetworkSettings = x7
     , containerInspectResponsePath = Nothing
     , containerInspectResponsePlatform = Nothing
     , containerInspectResponseProcessLabel = Nothing
@@ -1489,7 +1527,7 @@ mkContainerInspectResponse =
     , containerInspectResponseRestartCount = Nothing
     , containerInspectResponseSizeRootFs = Nothing
     , containerInspectResponseSizeRw = Nothing
-    , containerInspectResponseState = Nothing
+    , containerInspectResponseState = x8
     }
 
 instance FromJSON ContainerInspectResponse where
@@ -1497,21 +1535,21 @@ instance FromJSON ContainerInspectResponse where
     ContainerInspectResponse
       <$> o .:? "AppArmorProfile"
       <*> o .:? "Args"
-      <*> o .:? "Config"
-      <*> o .:? "Created"
+      <*> o .: "Config"
+      <*> o .: "Created"
       <*> o .:? "Driver"
       <*> o .:? "ExecIDs"
       <*> o .:? "GraphDriver"
-      <*> o .:? "HostConfig"
+      <*> o .: "HostConfig"
       <*> o .:? "HostnamePath"
       <*> o .:? "HostsPath"
-      <*> o .:? "Id"
-      <*> o .:? "Image"
+      <*> o .: "Id"
+      <*> o .: "Image"
       <*> o .:? "LogPath"
       <*> o .:? "MountLabel"
       <*> o .:? "Mounts"
-      <*> o .:? "Name"
-      <*> o .:? "NetworkSettings"
+      <*> o .: "Name"
+      <*> o .: "NetworkSettings"
       <*> o .:? "Path"
       <*> o .:? "Platform"
       <*> o .:? "ProcessLabel"
@@ -1519,7 +1557,7 @@ instance FromJSON ContainerInspectResponse where
       <*> o .:? "RestartCount"
       <*> o .:? "SizeRootFs"
       <*> o .:? "SizeRw"
-      <*> o .:? "State"
+      <*> o .: "State"
 
 instance ToJSON ContainerInspectResponse where
   toJSON x =
@@ -1527,21 +1565,21 @@ instance ToJSON ContainerInspectResponse where
       catMaybes
         [ ("AppArmorProfile" .=) <$> containerInspectResponseAppArmorProfile x
         , ("Args" .=) <$> containerInspectResponseArgs x
-        , ("Config" .=) <$> containerInspectResponseConfig x
-        , ("Created" .=) <$> containerInspectResponseCreated x
+        , Just ("Config" .= containerInspectResponseConfig x)
+        , Just ("Created" .= containerInspectResponseCreated x)
         , ("Driver" .=) <$> containerInspectResponseDriver x
         , ("ExecIDs" .=) <$> containerInspectResponseExecIDs x
         , ("GraphDriver" .=) <$> containerInspectResponseGraphDriver x
-        , ("HostConfig" .=) <$> containerInspectResponseHostConfig x
+        , Just ("HostConfig" .= containerInspectResponseHostConfig x)
         , ("HostnamePath" .=) <$> containerInspectResponseHostnamePath x
         , ("HostsPath" .=) <$> containerInspectResponseHostsPath x
-        , ("Id" .=) <$> containerInspectResponseId x
-        , ("Image" .=) <$> containerInspectResponseImage x
+        , Just ("Id" .= containerInspectResponseId x)
+        , Just ("Image" .= containerInspectResponseImage x)
         , ("LogPath" .=) <$> containerInspectResponseLogPath x
         , ("MountLabel" .=) <$> containerInspectResponseMountLabel x
         , ("Mounts" .=) <$> containerInspectResponseMounts x
-        , ("Name" .=) <$> containerInspectResponseName x
-        , ("NetworkSettings" .=) <$> containerInspectResponseNetworkSettings x
+        , Just ("Name" .= containerInspectResponseName x)
+        , Just ("NetworkSettings" .= containerInspectResponseNetworkSettings x)
         , ("Path" .=) <$> containerInspectResponsePath x
         , ("Platform" .=) <$> containerInspectResponsePlatform x
         , ("ProcessLabel" .=) <$> containerInspectResponseProcessLabel x
@@ -1549,7 +1587,7 @@ instance ToJSON ContainerInspectResponse where
         , ("RestartCount" .=) <$> containerInspectResponseRestartCount x
         , ("SizeRootFs" .=) <$> containerInspectResponseSizeRootFs x
         , ("SizeRw" .=) <$> containerInspectResponseSizeRw x
-        , ("State" .=) <$> containerInspectResponseState x
+        , Just ("State" .= containerInspectResponseState x)
         ]
 
 data ContainerPruneResponse = ContainerPruneResponse
@@ -1588,7 +1626,7 @@ data ContainerState = ContainerState
   { containerStateDead :: Maybe Bool
   , containerStateError :: Maybe Text
   , -- | The last exit code of this container
-    containerStateExitCode :: Maybe Int
+    containerStateExitCode :: Int
   , -- | The time when this container last exited.
     containerStateFinishedAt :: Maybe Text
   , containerStateHealth :: Maybe Health
@@ -1611,31 +1649,31 @@ data ContainerState = ContainerState
     -- be running. As a result, paused containers are both \`Running\` _and_ \`Paused\`.
     --
     -- Use the \`Status\` field instead to determine if a container\'s state is \"running\".
-    containerStateRunning :: Maybe Bool
+    containerStateRunning :: Bool
   , -- | The time when this container was last started.
     containerStateStartedAt :: Maybe Text
   , -- | String representation of the container state. Can be one of \"created\",
     -- \"running\", \"paused\", \"restarting\", \"removing\", \"exited\", or \"dead\".
-    containerStateStatus :: Maybe ContainerStateStatus
+    containerStateStatus :: ContainerStateStatus
   }
   deriving (Eq, Show, Generic)
 
--- | A 'ContainerState' with every field 'Nothing'.
-mkContainerState :: ContainerState
-mkContainerState =
+-- | A 'ContainerState' with the required fields given and the others 'Nothing'.
+mkContainerState :: Int -> Bool -> ContainerStateStatus -> ContainerState
+mkContainerState x1 x2 x3 =
   ContainerState
     { containerStateDead = Nothing
     , containerStateError = Nothing
-    , containerStateExitCode = Nothing
+    , containerStateExitCode = x1
     , containerStateFinishedAt = Nothing
     , containerStateHealth = Nothing
     , containerStateOOMKilled = Nothing
     , containerStatePaused = Nothing
     , containerStatePid = Nothing
     , containerStateRestarting = Nothing
-    , containerStateRunning = Nothing
+    , containerStateRunning = x2
     , containerStateStartedAt = Nothing
-    , containerStateStatus = Nothing
+    , containerStateStatus = x3
     }
 
 instance FromJSON ContainerState where
@@ -1643,16 +1681,16 @@ instance FromJSON ContainerState where
     ContainerState
       <$> o .:? "Dead"
       <*> o .:? "Error"
-      <*> o .:? "ExitCode"
+      <*> o .: "ExitCode"
       <*> o .:? "FinishedAt"
       <*> o .:? "Health"
       <*> o .:? "OOMKilled"
       <*> o .:? "Paused"
       <*> o .:? "Pid"
       <*> o .:? "Restarting"
-      <*> o .:? "Running"
+      <*> o .: "Running"
       <*> o .:? "StartedAt"
-      <*> o .:? "Status"
+      <*> o .: "Status"
 
 instance ToJSON ContainerState where
   toJSON x =
@@ -1660,16 +1698,16 @@ instance ToJSON ContainerState where
       catMaybes
         [ ("Dead" .=) <$> containerStateDead x
         , ("Error" .=) <$> containerStateError x
-        , ("ExitCode" .=) <$> containerStateExitCode x
+        , Just ("ExitCode" .= containerStateExitCode x)
         , ("FinishedAt" .=) <$> containerStateFinishedAt x
         , ("Health" .=) <$> containerStateHealth x
         , ("OOMKilled" .=) <$> containerStateOOMKilled x
         , ("Paused" .=) <$> containerStatePaused x
         , ("Pid" .=) <$> containerStatePid x
         , ("Restarting" .=) <$> containerStateRestarting x
-        , ("Running" .=) <$> containerStateRunning x
+        , Just ("Running" .= containerStateRunning x)
         , ("StartedAt" .=) <$> containerStateStartedAt x
-        , ("Status" .=) <$> containerStateStatus x
+        , Just ("Status" .= containerStateStatus x)
         ]
 
 -- | String representation of the container state. Can be one of \"created\",
@@ -1759,19 +1797,19 @@ data ContainerSummary = ContainerSummary
   { -- | Command to run when starting the container
     containerSummaryCommand :: Maybe Text
   , -- | When the container was created
-    containerSummaryCreated :: Maybe Int64
+    containerSummaryCreated :: Int64
   , containerSummaryHostConfig :: Maybe ContainerSummaryHostConfig
   , -- | The ID of this container
-    containerSummaryId :: Maybe Text
+    containerSummaryId :: ContainerId
   , -- | The name of the image used when creating this container
-    containerSummaryImage :: Maybe Text
+    containerSummaryImage :: Text
   , -- | The ID of the image that this container was created from
-    containerSummaryImageID :: Maybe Text
+    containerSummaryImageID :: ImageRef
   , -- | User-defined key\/value metadata.
-    containerSummaryLabels :: Maybe (Map Text Text)
+    containerSummaryLabels :: Map Text Text
   , containerSummaryMounts :: Maybe [MountPoint]
   , -- | The names that this container has been given
-    containerSummaryNames :: Maybe [Text]
+    containerSummaryNames :: [Text]
   , -- | A summary of the container\'s network settings
     containerSummaryNetworkSettings :: Maybe ContainerSummaryNetworkSettings
   , -- | The ports exposed by this container
@@ -1781,71 +1819,71 @@ data ContainerSummary = ContainerSummary
   , -- | The size of files that have been created or changed by this container
     containerSummarySizeRw :: Maybe Int64
   , -- | The state of this container (e.g. \`Exited\`)
-    containerSummaryState :: Maybe Text
+    containerSummaryState :: ContainerStateStatus
   , -- | Additional human-readable status of this container (e.g. \`Exit 0\`)
-    containerSummaryStatus :: Maybe Text
+    containerSummaryStatus :: Text
   }
   deriving (Eq, Show, Generic)
 
--- | A 'ContainerSummary' with every field 'Nothing'.
-mkContainerSummary :: ContainerSummary
-mkContainerSummary =
+-- | A 'ContainerSummary' with the required fields given and the others 'Nothing'.
+mkContainerSummary :: Int64 -> ContainerId -> Text -> ImageRef -> Map Text Text -> [Text] -> ContainerStateStatus -> Text -> ContainerSummary
+mkContainerSummary x1 x2 x3 x4 x5 x6 x7 x8 =
   ContainerSummary
     { containerSummaryCommand = Nothing
-    , containerSummaryCreated = Nothing
+    , containerSummaryCreated = x1
     , containerSummaryHostConfig = Nothing
-    , containerSummaryId = Nothing
-    , containerSummaryImage = Nothing
-    , containerSummaryImageID = Nothing
-    , containerSummaryLabels = Nothing
+    , containerSummaryId = x2
+    , containerSummaryImage = x3
+    , containerSummaryImageID = x4
+    , containerSummaryLabels = x5
     , containerSummaryMounts = Nothing
-    , containerSummaryNames = Nothing
+    , containerSummaryNames = x6
     , containerSummaryNetworkSettings = Nothing
     , containerSummaryPorts = Nothing
     , containerSummarySizeRootFs = Nothing
     , containerSummarySizeRw = Nothing
-    , containerSummaryState = Nothing
-    , containerSummaryStatus = Nothing
+    , containerSummaryState = x7
+    , containerSummaryStatus = x8
     }
 
 instance FromJSON ContainerSummary where
   parseJSON = withObject "ContainerSummary" $ \o ->
     ContainerSummary
       <$> o .:? "Command"
-      <*> o .:? "Created"
+      <*> o .: "Created"
       <*> o .:? "HostConfig"
-      <*> o .:? "Id"
-      <*> o .:? "Image"
-      <*> o .:? "ImageID"
-      <*> o .:? "Labels"
+      <*> o .: "Id"
+      <*> o .: "Image"
+      <*> o .: "ImageID"
+      <*> o .:? "Labels" .!= mempty
       <*> o .:? "Mounts"
-      <*> o .:? "Names"
+      <*> o .:? "Names" .!= mempty
       <*> o .:? "NetworkSettings"
       <*> o .:? "Ports"
       <*> o .:? "SizeRootFs"
       <*> o .:? "SizeRw"
-      <*> o .:? "State"
-      <*> o .:? "Status"
+      <*> o .: "State"
+      <*> o .: "Status"
 
 instance ToJSON ContainerSummary where
   toJSON x =
     object $
       catMaybes
         [ ("Command" .=) <$> containerSummaryCommand x
-        , ("Created" .=) <$> containerSummaryCreated x
+        , Just ("Created" .= containerSummaryCreated x)
         , ("HostConfig" .=) <$> containerSummaryHostConfig x
-        , ("Id" .=) <$> containerSummaryId x
-        , ("Image" .=) <$> containerSummaryImage x
-        , ("ImageID" .=) <$> containerSummaryImageID x
-        , ("Labels" .=) <$> containerSummaryLabels x
+        , Just ("Id" .= containerSummaryId x)
+        , Just ("Image" .= containerSummaryImage x)
+        , Just ("ImageID" .= containerSummaryImageID x)
+        , Just ("Labels" .= containerSummaryLabels x)
         , ("Mounts" .=) <$> containerSummaryMounts x
-        , ("Names" .=) <$> containerSummaryNames x
+        , Just ("Names" .= containerSummaryNames x)
         , ("NetworkSettings" .=) <$> containerSummaryNetworkSettings x
         , ("Ports" .=) <$> containerSummaryPorts x
         , ("SizeRootFs" .=) <$> containerSummarySizeRootFs x
         , ("SizeRw" .=) <$> containerSummarySizeRw x
-        , ("State" .=) <$> containerSummaryState x
-        , ("Status" .=) <$> containerSummaryStatus x
+        , Just ("State" .= containerSummaryState x)
+        , Just ("Status" .= containerSummaryStatus x)
         ]
 
 data ContainerSummaryHostConfig = ContainerSummaryHostConfig
@@ -2181,6 +2219,43 @@ instance ToJSON ContainerUpdateResponse where
       catMaybes
         [ ("Warnings" .=) <$> containerUpdateResponseWarnings x
         ]
+
+-- | What \'containerWait\' waits for.
+data ContainerWaitCondition
+  = ContainerWaitConditionNotRunning
+  | ContainerWaitConditionNextExit
+  | ContainerWaitConditionRemoved
+  | -- | A value this version of the API does not list. Built with
+    -- 'containerWaitConditionFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
+    ContainerWaitConditionOther Text
+  deriving (Show, Generic)
+
+instance Eq ContainerWaitCondition where
+  a == b = containerWaitConditionToText a == containerWaitConditionToText b
+
+-- | The value as the API writes it.
+containerWaitConditionToText :: ContainerWaitCondition -> Text
+containerWaitConditionToText x = case x of
+  ContainerWaitConditionNotRunning -> "not-running"
+  ContainerWaitConditionNextExit -> "next-exit"
+  ContainerWaitConditionRemoved -> "removed"
+  ContainerWaitConditionOther other -> other
+
+-- | The value the API writes as the text, 'ContainerWaitConditionOther' if it is not listed.
+containerWaitConditionFromText :: Text -> ContainerWaitCondition
+containerWaitConditionFromText t = case t of
+  "not-running" -> ContainerWaitConditionNotRunning
+  "next-exit" -> ContainerWaitConditionNextExit
+  "removed" -> ContainerWaitConditionRemoved
+  other -> ContainerWaitConditionOther other
+
+instance FromJSON ContainerWaitCondition where
+  parseJSON = withText "ContainerWaitCondition" (pure . containerWaitConditionFromText)
+
+instance ToJSON ContainerWaitCondition where
+  toJSON = String . containerWaitConditionToText
 
 -- | container waiting error, if any
 data ContainerWaitExitError = ContainerWaitExitError
@@ -2618,7 +2693,7 @@ data EndpointSettings = EndpointSettings
   , -- | MAC address for the endpoint on this network. The network driver might ignore this parameter.
     endpointSettingsMacAddress :: Maybe Text
   , -- | Unique ID of the network.
-    endpointSettingsNetworkID :: Maybe Text
+    endpointSettingsNetworkID :: Maybe NetworkId
   }
   deriving (Eq, Show, Generic)
 
@@ -3119,69 +3194,86 @@ instance ToJSON ExecConfig where
         , ("WorkingDir" .=) <$> execConfigWorkingDir x
         ]
 
+-- | An exec instance\'s id.
+newtype ExecId = ExecId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+execIdToText :: ExecId -> Text
+execIdToText (ExecId t) = t
+
+instance IsString ExecId where
+  fromString = ExecId . T.pack
+
+instance FromJSON ExecId where
+  parseJSON = withText "ExecId" (pure . ExecId)
+
+instance ToJSON ExecId where
+  toJSON = String . execIdToText
+
 data ExecInspectResponse = ExecInspectResponse
   { execInspectResponseCanRemove :: Maybe Bool
-  , execInspectResponseContainerID :: Maybe Text
+  , execInspectResponseContainerID :: ContainerId
   , execInspectResponseDetachKeys :: Maybe Text
   , execInspectResponseExitCode :: Maybe Int
-  , execInspectResponseID :: Maybe Text
+  , execInspectResponseID :: ExecId
   , execInspectResponseOpenStderr :: Maybe Bool
   , execInspectResponseOpenStdin :: Maybe Bool
   , execInspectResponseOpenStdout :: Maybe Bool
   , -- | The system process ID for the exec process.
     execInspectResponsePid :: Maybe Int
   , execInspectResponseProcessConfig :: Maybe ProcessConfig
-  , execInspectResponseRunning :: Maybe Bool
+  , execInspectResponseRunning :: Bool
   }
   deriving (Eq, Show, Generic)
 
--- | A 'ExecInspectResponse' with every field 'Nothing'.
-mkExecInspectResponse :: ExecInspectResponse
-mkExecInspectResponse =
+-- | A 'ExecInspectResponse' with the required fields given and the others 'Nothing'.
+mkExecInspectResponse :: ContainerId -> ExecId -> Bool -> ExecInspectResponse
+mkExecInspectResponse x1 x2 x3 =
   ExecInspectResponse
     { execInspectResponseCanRemove = Nothing
-    , execInspectResponseContainerID = Nothing
+    , execInspectResponseContainerID = x1
     , execInspectResponseDetachKeys = Nothing
     , execInspectResponseExitCode = Nothing
-    , execInspectResponseID = Nothing
+    , execInspectResponseID = x2
     , execInspectResponseOpenStderr = Nothing
     , execInspectResponseOpenStdin = Nothing
     , execInspectResponseOpenStdout = Nothing
     , execInspectResponsePid = Nothing
     , execInspectResponseProcessConfig = Nothing
-    , execInspectResponseRunning = Nothing
+    , execInspectResponseRunning = x3
     }
 
 instance FromJSON ExecInspectResponse where
   parseJSON = withObject "ExecInspectResponse" $ \o ->
     ExecInspectResponse
       <$> o .:? "CanRemove"
-      <*> o .:? "ContainerID"
+      <*> o .: "ContainerID"
       <*> o .:? "DetachKeys"
       <*> o .:? "ExitCode"
-      <*> o .:? "ID"
+      <*> o .: "ID"
       <*> o .:? "OpenStderr"
       <*> o .:? "OpenStdin"
       <*> o .:? "OpenStdout"
       <*> o .:? "Pid"
       <*> o .:? "ProcessConfig"
-      <*> o .:? "Running"
+      <*> o .: "Running"
 
 instance ToJSON ExecInspectResponse where
   toJSON x =
     object $
       catMaybes
         [ ("CanRemove" .=) <$> execInspectResponseCanRemove x
-        , ("ContainerID" .=) <$> execInspectResponseContainerID x
+        , Just ("ContainerID" .= execInspectResponseContainerID x)
         , ("DetachKeys" .=) <$> execInspectResponseDetachKeys x
         , ("ExitCode" .=) <$> execInspectResponseExitCode x
-        , ("ID" .=) <$> execInspectResponseID x
+        , Just ("ID" .= execInspectResponseID x)
         , ("OpenStderr" .=) <$> execInspectResponseOpenStderr x
         , ("OpenStdin" .=) <$> execInspectResponseOpenStdin x
         , ("OpenStdout" .=) <$> execInspectResponseOpenStdout x
         , ("Pid" .=) <$> execInspectResponsePid x
         , ("ProcessConfig" .=) <$> execInspectResponseProcessConfig x
-        , ("Running" .=) <$> execInspectResponseRunning x
+        , Just ("Running" .= execInspectResponseRunning x)
         ]
 
 data ExecStartConfig = ExecStartConfig
@@ -4657,7 +4749,7 @@ instance ToJSON ImageID where
 -- | Information about an image in the local image cache.
 data ImageInspect = ImageInspect
   { -- | Hardware CPU architecture that the image runs on.
-    imageInspectArchitecture :: Maybe Text
+    imageInspectArchitecture :: Text
   , -- | Name of the author that was specified when committing the image, or as
     -- specified through MAINTAINER (deprecated) in the Dockerfile.
     imageInspectAuthor :: Maybe Text
@@ -4693,12 +4785,12 @@ data ImageInspect = ImageInspect
     --
     -- Note that this digest differs from the \`RepoDigests\` below, which
     -- holds digests of image manifests that reference the image.
-    imageInspectId :: Maybe Text
+    imageInspectId :: ImageRef
   , -- | Additional metadata of the image in the local cache. This information
     -- is local to the daemon, and not part of the image itself.
     imageInspectMetadata :: Maybe ImageInspectMetadata
   , -- | Operating System the image is built to run on.
-    imageInspectOs :: Maybe Text
+    imageInspectOs :: Text
   , -- | Operating System version the image is built to run on (especially
     -- for Windows).
     imageInspectOsVersion :: Maybe Text
@@ -4732,11 +4824,11 @@ data ImageInspect = ImageInspect
   }
   deriving (Eq, Show, Generic)
 
--- | A 'ImageInspect' with every field 'Nothing'.
-mkImageInspect :: ImageInspect
-mkImageInspect =
+-- | A 'ImageInspect' with the required fields given and the others 'Nothing'.
+mkImageInspect :: Text -> ImageRef -> Text -> ImageInspect
+mkImageInspect x1 x2 x3 =
   ImageInspect
-    { imageInspectArchitecture = Nothing
+    { imageInspectArchitecture = x1
     , imageInspectAuthor = Nothing
     , imageInspectComment = Nothing
     , imageInspectConfig = Nothing
@@ -4745,9 +4837,9 @@ mkImageInspect =
     , imageInspectCreated = Nothing
     , imageInspectDockerVersion = Nothing
     , imageInspectGraphDriver = Nothing
-    , imageInspectId = Nothing
+    , imageInspectId = x2
     , imageInspectMetadata = Nothing
-    , imageInspectOs = Nothing
+    , imageInspectOs = x3
     , imageInspectOsVersion = Nothing
     , imageInspectParent = Nothing
     , imageInspectRepoDigests = Nothing
@@ -4760,7 +4852,7 @@ mkImageInspect =
 instance FromJSON ImageInspect where
   parseJSON = withObject "ImageInspect" $ \o ->
     ImageInspect
-      <$> o .:? "Architecture"
+      <$> o .: "Architecture"
       <*> o .:? "Author"
       <*> o .:? "Comment"
       <*> o .:? "Config"
@@ -4769,9 +4861,9 @@ instance FromJSON ImageInspect where
       <*> o .:? "Created"
       <*> o .:? "DockerVersion"
       <*> o .:? "GraphDriver"
-      <*> o .:? "Id"
+      <*> o .: "Id"
       <*> o .:? "Metadata"
-      <*> o .:? "Os"
+      <*> o .: "Os"
       <*> o .:? "OsVersion"
       <*> o .:? "Parent"
       <*> o .:? "RepoDigests"
@@ -4784,7 +4876,7 @@ instance ToJSON ImageInspect where
   toJSON x =
     object $
       catMaybes
-        [ ("Architecture" .=) <$> imageInspectArchitecture x
+        [ Just ("Architecture" .= imageInspectArchitecture x)
         , ("Author" .=) <$> imageInspectAuthor x
         , ("Comment" .=) <$> imageInspectComment x
         , ("Config" .=) <$> imageInspectConfig x
@@ -4793,9 +4885,9 @@ instance ToJSON ImageInspect where
         , ("Created" .=) <$> imageInspectCreated x
         , ("DockerVersion" .=) <$> imageInspectDockerVersion x
         , ("GraphDriver" .=) <$> imageInspectGraphDriver x
-        , ("Id" .=) <$> imageInspectId x
+        , Just ("Id" .= imageInspectId x)
         , ("Metadata" .=) <$> imageInspectMetadata x
-        , ("Os" .=) <$> imageInspectOs x
+        , Just ("Os" .= imageInspectOs x)
         , ("OsVersion" .=) <$> imageInspectOsVersion x
         , ("Parent" .=) <$> imageInspectParent x
         , ("RepoDigests" .=) <$> imageInspectRepoDigests x
@@ -4895,6 +4987,23 @@ instance ToJSON ImagePruneResponse where
         , ("SpaceReclaimed" .=) <$> imagePruneResponseSpaceReclaimed x
         ]
 
+-- | An image\'s name, as \@alpine:3\@, or its id.
+newtype ImageRef = ImageRef Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+imageRefToText :: ImageRef -> Text
+imageRefToText (ImageRef t) = t
+
+instance IsString ImageRef where
+  fromString = ImageRef . T.pack
+
+instance FromJSON ImageRef where
+  parseJSON = withText "ImageRef" (pure . ImageRef)
+
+instance ToJSON ImageRef where
+  toJSON = String . imageRefToText
+
 data ImageSearchResponseItem = ImageSearchResponseItem
   { imageSearchResponseItemDescription :: Maybe Text
   , -- | Whether this repository has automated builds enabled.
@@ -4959,7 +5068,7 @@ data ImageSummary = ImageSummary
     --
     -- Note that this digest differs from the \`RepoDigests\` below, which
     -- holds digests of image manifests that reference the image.
-    imageSummaryId :: Text
+    imageSummaryId :: ImageRef
   , -- | User-defined key\/value metadata.
     imageSummaryLabels :: Map Text Text
   , -- | ID of the parent image.
@@ -4995,7 +5104,7 @@ data ImageSummary = ImageSummary
   deriving (Eq, Show, Generic)
 
 -- | A 'ImageSummary' with the required fields given and the others 'Nothing'.
-mkImageSummary :: Int -> Int -> Text -> Map Text Text -> Text -> [Text] -> [Text] -> Int64 -> Int64 -> ImageSummary
+mkImageSummary :: Int -> Int -> ImageRef -> Map Text Text -> Text -> [Text] -> [Text] -> Int64 -> Int64 -> ImageSummary
 mkImageSummary x1 x2 x3 x4 x5 x6 x7 x8 x9 =
   ImageSummary
     { imageSummaryContainers = x1
@@ -5644,15 +5753,15 @@ data Network = Network
     networkContainers :: Maybe (Map Text NetworkContainer)
   , -- | Date and time at which the network was created in
     -- [RFC 3339](https:\/\/www.ietf.org\/rfc\/rfc3339.txt) format with nano-seconds.
-    networkCreated :: Maybe Text
+    networkCreated :: Text
   , -- | The name of the driver used to create the network (e.g. \`bridge\`,
     -- \`overlay\`).
-    networkDriver :: Maybe Text
+    networkDriver :: Text
   , -- | Whether the network was created with IPv6 enabled.
     networkEnableIPv6 :: Maybe Bool
   , networkIPAM :: Maybe IPAM
   , -- | ID that uniquely identifies a network on a single machine.
-    networkId :: Maybe Text
+    networkId :: NetworkId
   , -- | Whether the network is providing the routing-mesh for the swarm cluster.
     networkIngress :: Maybe Bool
   , -- | Whether the network is created to only allow internal networking
@@ -5661,7 +5770,7 @@ data Network = Network
   , -- | User-defined key\/value metadata.
     networkLabels :: Maybe (Map Text Text)
   , -- | Name of the network.
-    networkName :: Maybe Text
+    networkName :: Text
   , -- | Network-specific options uses when creating the network.
     networkOptions :: Maybe (Map Text Text)
   , -- | List of peer nodes for an overlay network. This field is only present
@@ -5669,30 +5778,30 @@ data Network = Network
     networkPeers :: Maybe [PeerInfo]
   , -- | The level at which the network exists (e.g. \`swarm\` for cluster-wide
     -- or \`local\` for machine level)
-    networkScope :: Maybe Text
+    networkScope :: Text
   }
   deriving (Eq, Show, Generic)
 
--- | A 'Network' with every field 'Nothing'.
-mkNetwork :: Network
-mkNetwork =
+-- | A 'Network' with the required fields given and the others 'Nothing'.
+mkNetwork :: Text -> Text -> NetworkId -> Text -> Text -> Network
+mkNetwork x1 x2 x3 x4 x5 =
   Network
     { networkAttachable = Nothing
     , networkConfigFrom = Nothing
     , networkConfigOnly = Nothing
     , networkContainers = Nothing
-    , networkCreated = Nothing
-    , networkDriver = Nothing
+    , networkCreated = x1
+    , networkDriver = x2
     , networkEnableIPv6 = Nothing
     , networkIPAM = Nothing
-    , networkId = Nothing
+    , networkId = x3
     , networkIngress = Nothing
     , networkInternal = Nothing
     , networkLabels = Nothing
-    , networkName = Nothing
+    , networkName = x4
     , networkOptions = Nothing
     , networkPeers = Nothing
-    , networkScope = Nothing
+    , networkScope = x5
     }
 
 instance FromJSON Network where
@@ -5702,18 +5811,18 @@ instance FromJSON Network where
       <*> o .:? "ConfigFrom"
       <*> o .:? "ConfigOnly"
       <*> o .:? "Containers"
-      <*> o .:? "Created"
-      <*> o .:? "Driver"
+      <*> o .: "Created"
+      <*> o .: "Driver"
       <*> o .:? "EnableIPv6"
       <*> o .:? "IPAM"
-      <*> o .:? "Id"
+      <*> o .: "Id"
       <*> o .:? "Ingress"
       <*> o .:? "Internal"
       <*> o .:? "Labels"
-      <*> o .:? "Name"
+      <*> o .: "Name"
       <*> o .:? "Options"
       <*> o .:? "Peers"
-      <*> o .:? "Scope"
+      <*> o .: "Scope"
 
 instance ToJSON Network where
   toJSON x =
@@ -5723,18 +5832,18 @@ instance ToJSON Network where
         , ("ConfigFrom" .=) <$> networkConfigFrom x
         , ("ConfigOnly" .=) <$> networkConfigOnly x
         , ("Containers" .=) <$> networkContainers x
-        , ("Created" .=) <$> networkCreated x
-        , ("Driver" .=) <$> networkDriver x
+        , Just ("Created" .= networkCreated x)
+        , Just ("Driver" .= networkDriver x)
         , ("EnableIPv6" .=) <$> networkEnableIPv6 x
         , ("IPAM" .=) <$> networkIPAM x
-        , ("Id" .=) <$> networkId x
+        , Just ("Id" .= networkId x)
         , ("Ingress" .=) <$> networkIngress x
         , ("Internal" .=) <$> networkInternal x
         , ("Labels" .=) <$> networkLabels x
-        , ("Name" .=) <$> networkName x
+        , Just ("Name" .= networkName x)
         , ("Options" .=) <$> networkOptions x
         , ("Peers" .=) <$> networkPeers x
-        , ("Scope" .=) <$> networkScope x
+        , Just ("Scope" .= networkScope x)
         ]
 
 -- | Specifies how a task is attached to a network, and the addresses the
@@ -5970,30 +6079,30 @@ instance ToJSON NetworkCreateRequest where
 
 data NetworkCreateResponse = NetworkCreateResponse
   { -- | The ID of the created network.
-    networkCreateResponseId :: Maybe Text
+    networkCreateResponseId :: NetworkId
   , networkCreateResponseWarning :: Maybe Text
   }
   deriving (Eq, Show, Generic)
 
--- | A 'NetworkCreateResponse' with every field 'Nothing'.
-mkNetworkCreateResponse :: NetworkCreateResponse
-mkNetworkCreateResponse =
+-- | A 'NetworkCreateResponse' with the required fields given and the others 'Nothing'.
+mkNetworkCreateResponse :: NetworkId -> NetworkCreateResponse
+mkNetworkCreateResponse x1 =
   NetworkCreateResponse
-    { networkCreateResponseId = Nothing
+    { networkCreateResponseId = x1
     , networkCreateResponseWarning = Nothing
     }
 
 instance FromJSON NetworkCreateResponse where
   parseJSON = withObject "NetworkCreateResponse" $ \o ->
     NetworkCreateResponse
-      <$> o .:? "Id"
+      <$> o .: "Id"
       <*> o .:? "Warning"
 
 instance ToJSON NetworkCreateResponse where
   toJSON x =
     object $
       catMaybes
-        [ ("Id" .=) <$> networkCreateResponseId x
+        [ Just ("Id" .= networkCreateResponseId x)
         , ("Warning" .=) <$> networkCreateResponseWarning x
         ]
 
@@ -6026,6 +6135,23 @@ instance ToJSON NetworkDisconnectRequest where
         [ ("Container" .=) <$> networkDisconnectRequestContainer x
         , ("Force" .=) <$> networkDisconnectRequestForce x
         ]
+
+-- | A network\'s id, or its name.
+newtype NetworkId = NetworkId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+networkIdToText :: NetworkId -> Text
+networkIdToText (NetworkId t) = t
+
+instance IsString NetworkId where
+  fromString = NetworkId . T.pack
+
+instance FromJSON NetworkId where
+  parseJSON = withText "NetworkId" (pure . NetworkId)
+
+instance ToJSON NetworkId where
+  toJSON = String . networkIdToText
 
 data NetworkPruneResponse = NetworkPruneResponse
   { -- | Networks that were deleted
@@ -6268,7 +6394,7 @@ data Node = Node
     -- [RFC 3339](https:\/\/www.ietf.org\/rfc\/rfc3339.txt) format with nano-seconds.
     nodeCreatedAt :: Maybe Text
   , nodeDescription :: Maybe NodeDescription
-  , nodeID :: Maybe Text
+  , nodeID :: Maybe NodeId
   , nodeManagerStatus :: Maybe ManagerStatus
   , nodeSpec :: Maybe NodeSpec
   , nodeStatus :: Maybe NodeStatus
@@ -6360,6 +6486,23 @@ instance ToJSON NodeDescription where
         , ("Resources" .=) <$> nodeDescriptionResources x
         , ("TLSInfo" .=) <$> nodeDescriptionTLSInfo x
         ]
+
+-- | A swarm node\'s id, or its name.
+newtype NodeId = NodeId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+nodeIdToText :: NodeId -> Text
+nodeIdToText (NodeId t) = t
+
+instance IsString NodeId where
+  fromString = NodeId . T.pack
+
+instance FromJSON NodeId where
+  parseJSON = withText "NodeId" (pure . NodeId)
+
+instance ToJSON NodeId where
+  toJSON = String . nodeIdToText
 
 data NodeSpec = NodeSpec
   { -- | Availability of the node.
@@ -6770,7 +6913,7 @@ data Plugin = Plugin
   , -- | True if the plugin is running. False if the plugin is not running, only installed.
     pluginEnabled :: Bool
   , pluginId :: Maybe Text
-  , pluginName :: Text
+  , pluginName :: PluginName
   , -- | plugin remote reference used to push\/pull the plugin
     pluginPluginReference :: Maybe Text
   , -- | Settings that can be modified by users.
@@ -6779,7 +6922,7 @@ data Plugin = Plugin
   deriving (Eq, Show, Generic)
 
 -- | A 'Plugin' with the required fields given and the others 'Nothing'.
-mkPlugin :: PluginConfig -> Bool -> Text -> PluginSettings -> Plugin
+mkPlugin :: PluginConfig -> Bool -> PluginName -> PluginSettings -> Plugin
 mkPlugin x1 x2 x3 x4 =
   Plugin
     { pluginConfig = x1
@@ -7266,6 +7409,23 @@ instance ToJSON PluginMount where
         , Just ("Source" .= pluginMountSource x)
         , Just ("Type" .= pluginMountType x)
         ]
+
+-- | A plugin\'s name.
+newtype PluginName = PluginName Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+pluginNameToText :: PluginName -> Text
+pluginNameToText (PluginName t) = t
+
+instance IsString PluginName where
+  fromString = PluginName . T.pack
+
+instance FromJSON PluginName where
+  parseJSON = withText "PluginName" (pure . PluginName)
+
+instance ToJSON PluginName where
+  toJSON = String . pluginNameToText
 
 -- | Describes a permission the user has to accept upon installing
 -- the plugin.
@@ -8214,7 +8374,7 @@ instance ToJSON Runtime where
 
 data Secret = Secret
   { secretCreatedAt :: Maybe Text
-  , secretID :: Maybe Text
+  , secretID :: Maybe SecretId
   , secretSpec :: Maybe SecretSpec
   , secretUpdatedAt :: Maybe Text
   , secretVersion :: Maybe ObjectVersion
@@ -8251,6 +8411,23 @@ instance ToJSON Secret where
         , ("UpdatedAt" .=) <$> secretUpdatedAt x
         , ("Version" .=) <$> secretVersion x
         ]
+
+-- | A swarm secret\'s id, or its name.
+newtype SecretId = SecretId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+secretIdToText :: SecretId -> Text
+secretIdToText (SecretId t) = t
+
+instance IsString SecretId where
+  fromString = SecretId . T.pack
+
+instance FromJSON SecretId where
+  parseJSON = withText "SecretId" (pure . SecretId)
+
+instance ToJSON SecretId where
+  toJSON = String . secretIdToText
 
 data SecretSpec = SecretSpec
   { -- | Data is the data to store as a secret, formatted as a standard base64-encoded
@@ -8311,7 +8488,7 @@ instance ToJSON SecretSpec where
 data Service = Service
   { serviceCreatedAt :: Maybe Text
   , serviceEndpoint :: Maybe ServiceEndpoint
-  , serviceID :: Maybe Text
+  , serviceID :: Maybe ServiceId
   , -- | The status of the service when it is in one of ReplicatedJob or
     -- GlobalJob modes. Absent on Replicated and Global mode services. The
     -- JobIteration is an ObjectVersion, but unlike the Service\'s version,
@@ -8464,6 +8641,23 @@ instance ToJSON ServiceEndpointVirtualIPsItem where
         [ ("Addr" .=) <$> serviceEndpointVirtualIPsItemAddr x
         , ("NetworkID" .=) <$> serviceEndpointVirtualIPsItemNetworkID x
         ]
+
+-- | A swarm service\'s id, or its name.
+newtype ServiceId = ServiceId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+serviceIdToText :: ServiceId -> Text
+serviceIdToText (ServiceId t) = t
+
+instance IsString ServiceId where
+  fromString = ServiceId . T.pack
+
+instance FromJSON ServiceId where
+  parseJSON = withText "ServiceId" (pure . ServiceId)
+
+instance ToJSON ServiceId where
+  toJSON = String . serviceIdToText
 
 -- | The status of the service when it is in one of ReplicatedJob or
 -- GlobalJob modes. Absent on Replicated and Global mode services. The
@@ -10630,7 +10824,7 @@ data Task = Task
   , taskCreatedAt :: Maybe Text
   , taskDesiredState :: Maybe TaskState
   , -- | The ID of the task.
-    taskID :: Maybe Text
+    taskID :: Maybe TaskId
   , -- | If the Service this Task belongs to is a job-mode service, contains
     -- the JobIteration of the Service this Task was created for. Absent if
     -- the Task was created for a Replicated or Global Service.
@@ -10643,9 +10837,9 @@ data Task = Task
     -- task was assigned on each of them.
     taskNetworksAttachments :: Maybe [NetworkAttachment]
   , -- | The ID of the node that this task is on.
-    taskNodeID :: Maybe Text
+    taskNodeID :: Maybe NodeId
   , -- | The ID of the service this task is part of.
-    taskServiceID :: Maybe Text
+    taskServiceID :: Maybe ServiceId
   , taskSlot :: Maybe Int
   , taskSpec :: Maybe TaskSpec
   , taskStatus :: Maybe TaskStatus
@@ -10714,6 +10908,23 @@ instance ToJSON Task where
         , ("UpdatedAt" .=) <$> taskUpdatedAt x
         , ("Version" .=) <$> taskVersion x
         ]
+
+-- | A swarm task\'s id.
+newtype TaskId = TaskId Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+taskIdToText :: TaskId -> Text
+taskIdToText (TaskId t) = t
+
+instance IsString TaskId where
+  fromString = TaskId . T.pack
+
+instance FromJSON TaskId where
+  parseJSON = withText "TaskId" (pure . TaskId)
+
+instance ToJSON TaskId where
+  toJSON = String . taskIdToText
 
 -- | User modifiable task configuration.
 data TaskSpec = TaskSpec
@@ -12115,7 +12326,7 @@ data Volume = Volume
   , -- | Mount path of the volume on the host.
     volumeMountpoint :: Text
   , -- | Name of the volume.
-    volumeName :: Text
+    volumeName :: VolumeName
   , -- | The driver specific options used when creating the volume.
     volumeOptions :: Map Text Text
   , -- | The level at which the volume exists. Either \`global\` for cluster-wide,
@@ -12135,7 +12346,7 @@ data Volume = Volume
   deriving (Eq, Show, Generic)
 
 -- | A 'Volume' with the required fields given and the others 'Nothing'.
-mkVolume :: Text -> Map Text Text -> Text -> Text -> Map Text Text -> VolumeScope -> Volume
+mkVolume :: Text -> Map Text Text -> Text -> VolumeName -> Map Text Text -> VolumeScope -> Volume
 mkVolume x1 x2 x3 x4 x5 x6 =
   Volume
     { volumeClusterVolume = Nothing
@@ -12256,6 +12467,23 @@ instance ToJSON VolumeListResponse where
         [ ("Volumes" .=) <$> volumeListResponseVolumes x
         , ("Warnings" .=) <$> volumeListResponseWarnings x
         ]
+
+-- | A volume\'s name.
+newtype VolumeName = VolumeName Text
+  deriving (Eq, Ord, Show, Generic)
+
+-- | The id as the API writes it.
+volumeNameToText :: VolumeName -> Text
+volumeNameToText (VolumeName t) = t
+
+instance IsString VolumeName where
+  fromString = VolumeName . T.pack
+
+instance FromJSON VolumeName where
+  parseJSON = withText "VolumeName" (pure . VolumeName)
+
+instance ToJSON VolumeName where
+  toJSON = String . volumeNameToText
 
 data VolumePruneResponse = VolumePruneResponse
   { -- | Disk space reclaimed in bytes

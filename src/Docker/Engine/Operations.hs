@@ -9,9 +9,11 @@
 {-# LANGUAGE StrictData #-}
 
 -- | Every operation of the Docker Engine API v1.44 as a function,
--- named after its operation id. Its path parameters come first, then
--- its body, then a record of its query and header parameters, built from
--- @mk...Params@ with record update syntax. An answer outside 2xx (and
+-- named after its operation id. Its path parameters come first, typed
+-- by the kind of id they are, then its body, then a record of its query
+-- and header parameters, built from @mk...Params@ with record update
+-- syntax. Every operation takes that record, even one with no fields, so
+-- that a parameter a later API adds is no breaking change. An answer outside 2xx (and
 -- 304) is thrown as a 'DockerError'. A list the daemon answers as null
 -- is empty. An operation that streams its answer hands it to a
 -- callback; "Docker.Engine.Stream" reads it. The hijacked operations
@@ -83,22 +85,39 @@ buildPrune client params =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'configCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ConfigCreateParams = ConfigCreateParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ConfigCreateParams', which has no fields yet.
+mkConfigCreateParams :: ConfigCreateParams
+mkConfigCreateParams = ConfigCreateParams
+
 -- | Create a config
 --
 -- @POST \/configs\/create@
 configCreate ::
   Client ->
-  Maybe ConfigSpec ->
+  ConfigSpec ->
+  ConfigCreateParams ->
   IO IdResponse
-configCreate client body =
+configCreate client body _params =
   requestJson client
     Req
       { reqMethod = "POST"
       , reqPath = ["configs", "create"]
       , reqQuery = []
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
+
+-- | The query and header parameters of \'configDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ConfigDeleteParams = ConfigDeleteParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ConfigDeleteParams', which has no fields yet.
+mkConfigDeleteParams :: ConfigDeleteParams
+mkConfigDeleteParams = ConfigDeleteParams
 
 -- | Delete a config
 --
@@ -106,17 +125,26 @@ configCreate client body =
 configDelete ::
   Client ->
   -- | id: ID of the config
-  Text ->
+  ConfigId ->
+  ConfigDeleteParams ->
   IO ()
-configDelete client p1 =
+configDelete client p1 _params =
   requestUnit client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["configs", p1]
+      , reqPath = ["configs", configIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'configInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ConfigInspectParams = ConfigInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ConfigInspectParams', which has no fields yet.
+mkConfigInspectParams :: ConfigInspectParams
+mkConfigInspectParams = ConfigInspectParams
 
 -- | Inspect a config
 --
@@ -124,13 +152,14 @@ configDelete client p1 =
 configInspect ::
   Client ->
   -- | id: ID of the config
-  Text ->
+  ConfigId ->
+  ConfigInspectParams ->
   IO Config
-configInspect client p1 =
+configInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["configs", p1]
+      , reqPath = ["configs", configIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -198,24 +227,24 @@ mkConfigUpdateParams x1 =
 configUpdate ::
   Client ->
   -- | id: The ID or name of the config
-  Text ->
+  ConfigId ->
   -- | The spec of the config to update. Currently, only the Labels field
   -- can be updated. All other fields must remain unchanged from the
   -- [ConfigInspect endpoint](\#operation\/ConfigInspect) response values.
-  Maybe ConfigSpec ->
+  ConfigSpec ->
   ConfigUpdateParams ->
   IO ()
 configUpdate client p1 body params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["configs", p1, "update"]
+      , reqPath = ["configs", configIdToText p1, "update"]
       , reqQuery =
           concat
             [ queryParam "version" (configUpdateParamsVersion params)
             ]
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
 
 -- | The query and header parameters of \'containerArchive\'.
@@ -240,7 +269,7 @@ mkContainerArchiveParams x1 =
 containerArchive ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerArchiveParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -249,7 +278,7 @@ containerArchive client p1 params k =
   requestStream client
     Req
       { reqMethod = "GET"
-      , reqPath = ["containers", p1, "archive"]
+      , reqPath = ["containers", containerIdToText p1, "archive"]
       , reqQuery =
           concat
             [ queryParam "path" (containerArchiveParamsPath params)
@@ -283,7 +312,7 @@ mkContainerArchiveInfoParams x1 =
 containerArchiveInfo ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerArchiveInfoParams ->
   -- | The headers of the answer.
   IO Headers
@@ -291,7 +320,7 @@ containerArchiveInfo client p1 params =
   requestHeadersOnly client
     Req
       { reqMethod = "HEAD"
-      , reqPath = ["containers", p1, "archive"]
+      , reqPath = ["containers", containerIdToText p1, "archive"]
       , reqQuery =
           concat
             [ queryParam "path" (containerArchiveInfoParamsPath params)
@@ -439,7 +468,7 @@ mkContainerAttachParams =
 containerAttach ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerAttachParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -448,7 +477,7 @@ containerAttach client p1 params k =
   requestStream client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "attach"]
+      , reqPath = ["containers", containerIdToText p1, "attach"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "detachKeys") (containerAttachParamsDetachKeys params)
@@ -463,6 +492,14 @@ containerAttach client p1 params k =
       }
     k
 
+-- | The query and header parameters of \'containerChanges\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ContainerChangesParams = ContainerChangesParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ContainerChangesParams', which has no fields yet.
+mkContainerChangesParams :: ContainerChangesParams
+mkContainerChangesParams = ContainerChangesParams
+
 -- | Get changes on a container’s filesystem
 --
 -- Returns which files in a container\'s filesystem have been added, deleted,
@@ -476,13 +513,14 @@ containerAttach client p1 params k =
 containerChanges ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
+  ContainerChangesParams ->
   IO [FilesystemChange]
-containerChanges client p1 =
+containerChanges client p1 _params =
   requestList client
     Req
       { reqMethod = "GET"
-      , reqPath = ["containers", p1, "changes"]
+      , reqPath = ["containers", containerIdToText p1, "changes"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -547,7 +585,7 @@ containerCreate client body params =
 -- | The query and header parameters of \'containerDelete\'.
 data ContainerDeleteParams = ContainerDeleteParams
   { -- | Remove anonymous volumes associated with the container.
-    containerDeleteParamsV :: Maybe Bool
+    containerDeleteParamsRemoveVolumes :: Maybe Bool
   , -- | If the container is running, kill it before removing it.
     containerDeleteParamsForce :: Maybe Bool
   , -- | Remove the specified link associated with the container.
@@ -559,7 +597,7 @@ data ContainerDeleteParams = ContainerDeleteParams
 mkContainerDeleteParams :: ContainerDeleteParams
 mkContainerDeleteParams =
   ContainerDeleteParams
-    { containerDeleteParamsV = Nothing
+    { containerDeleteParamsRemoveVolumes = Nothing
     , containerDeleteParamsForce = Nothing
     , containerDeleteParamsLink = Nothing
     }
@@ -570,23 +608,31 @@ mkContainerDeleteParams =
 containerDelete ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerDeleteParams ->
   IO ()
 containerDelete client p1 params =
   requestUnit client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["containers", p1]
+      , reqPath = ["containers", containerIdToText p1]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "v") (containerDeleteParamsV params)
+            [ maybe [] (queryParam "v") (containerDeleteParamsRemoveVolumes params)
             , maybe [] (queryParam "force") (containerDeleteParamsForce params)
             , maybe [] (queryParam "link") (containerDeleteParamsLink params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'containerExec\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ContainerExecParams = ContainerExecParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ContainerExecParams', which has no fields yet.
+mkContainerExecParams :: ContainerExecParams
+mkContainerExecParams = ContainerExecParams
 
 -- | Create an exec instance
 --
@@ -596,19 +642,28 @@ containerDelete client p1 params =
 containerExec ::
   Client ->
   -- | id: ID or name of container
-  Text ->
+  ContainerId ->
   -- | Exec configuration
   ExecConfig ->
+  ContainerExecParams ->
   IO IdResponse
-containerExec client p1 body =
+containerExec client p1 body _params =
   requestJson client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "exec"]
+      , reqPath = ["containers", containerIdToText p1, "exec"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Just (jsonBody body)
       }
+
+-- | The query and header parameters of \'containerExport\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ContainerExportParams = ContainerExportParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ContainerExportParams', which has no fields yet.
+mkContainerExportParams :: ContainerExportParams
+mkContainerExportParams = ContainerExportParams
 
 -- | Export a container
 --
@@ -618,15 +673,16 @@ containerExec client p1 body =
 containerExport ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
+  ContainerExportParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
   IO a
-containerExport client p1 k =
+containerExport client p1 _params k =
   requestStream client
     Req
       { reqMethod = "GET"
-      , reqPath = ["containers", p1, "export"]
+      , reqPath = ["containers", containerIdToText p1, "export"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -655,14 +711,14 @@ mkContainerInspectParams =
 containerInspect ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerInspectParams ->
   IO ContainerInspectResponse
 containerInspect client p1 params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["containers", p1, "json"]
+      , reqPath = ["containers", containerIdToText p1, "json"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "size") (containerInspectParamsSize params)
@@ -694,14 +750,14 @@ mkContainerKillParams =
 containerKill ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerKillParams ->
   IO ()
 containerKill client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "kill"]
+      , reqPath = ["containers", containerIdToText p1, "kill"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "signal") (containerKillParamsSignal params)
@@ -828,7 +884,7 @@ mkContainerLogsParams =
 containerLogs ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerLogsParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -837,7 +893,7 @@ containerLogs client p1 params k =
   requestStream client
     Req
       { reqMethod = "GET"
-      , reqPath = ["containers", p1, "logs"]
+      , reqPath = ["containers", containerIdToText p1, "logs"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "follow") (containerLogsParamsFollow params)
@@ -853,6 +909,14 @@ containerLogs client p1 params k =
       }
     k
 
+-- | The query and header parameters of \'containerPause\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ContainerPauseParams = ContainerPauseParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ContainerPauseParams', which has no fields yet.
+mkContainerPauseParams :: ContainerPauseParams
+mkContainerPauseParams = ContainerPauseParams
+
 -- | Pause a container
 --
 -- Use the freezer cgroup to suspend all processes in a container.
@@ -866,13 +930,14 @@ containerLogs client p1 params k =
 containerPause ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
+  ContainerPauseParams ->
   IO ()
-containerPause client p1 =
+containerPause client p1 _params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "pause"]
+      , reqPath = ["containers", containerIdToText p1, "pause"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -936,14 +1001,14 @@ mkContainerRenameParams x1 =
 containerRename ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerRenameParams ->
   IO ()
 containerRename client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "rename"]
+      , reqPath = ["containers", containerIdToText p1, "rename"]
       , reqQuery =
           concat
             [ queryParam "name" (containerRenameParamsName params)
@@ -955,9 +1020,9 @@ containerRename client p1 params =
 -- | The query and header parameters of \'containerResize\'.
 data ContainerResizeParams = ContainerResizeParams
   { -- | Height of the TTY session in characters
-    containerResizeParamsH :: Int
+    containerResizeParamsHeight :: Int
   , -- | Width of the TTY session in characters
-    containerResizeParamsW :: Int
+    containerResizeParamsWidth :: Int
   }
   deriving (Eq, Show, Generic)
 
@@ -965,8 +1030,8 @@ data ContainerResizeParams = ContainerResizeParams
 mkContainerResizeParams :: Int -> Int -> ContainerResizeParams
 mkContainerResizeParams x1 x2 =
   ContainerResizeParams
-    { containerResizeParamsH = x1
-    , containerResizeParamsW = x2
+    { containerResizeParamsHeight = x1
+    , containerResizeParamsWidth = x2
     }
 
 -- | Resize a container TTY
@@ -977,18 +1042,18 @@ mkContainerResizeParams x1 x2 =
 containerResize ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerResizeParams ->
   IO ()
 containerResize client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "resize"]
+      , reqPath = ["containers", containerIdToText p1, "resize"]
       , reqQuery =
           concat
-            [ queryParam "h" (containerResizeParamsH params)
-            , queryParam "w" (containerResizeParamsW params)
+            [ queryParam "h" (containerResizeParamsHeight params)
+            , queryParam "w" (containerResizeParamsWidth params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -999,7 +1064,7 @@ data ContainerRestartParams = ContainerRestartParams
   { -- | Signal to send to the container as an integer or string (e.g. \`SIGINT\`).
     containerRestartParamsSignal :: Maybe Text
   , -- | Number of seconds to wait before killing the container
-    containerRestartParamsT :: Maybe Int
+    containerRestartParamsTimeout :: Maybe Int
   }
   deriving (Eq, Show, Generic)
 
@@ -1008,7 +1073,7 @@ mkContainerRestartParams :: ContainerRestartParams
 mkContainerRestartParams =
   ContainerRestartParams
     { containerRestartParamsSignal = Nothing
-    , containerRestartParamsT = Nothing
+    , containerRestartParamsTimeout = Nothing
     }
 
 -- | Restart a container
@@ -1017,18 +1082,18 @@ mkContainerRestartParams =
 containerRestart ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerRestartParams ->
   IO ()
 containerRestart client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "restart"]
+      , reqPath = ["containers", containerIdToText p1, "restart"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "signal") (containerRestartParamsSignal params)
-            , maybe [] (queryParam "t") (containerRestartParamsT params)
+            , maybe [] (queryParam "t") (containerRestartParamsTimeout params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -1056,14 +1121,14 @@ mkContainerStartParams =
 containerStart ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerStartParams ->
   IO ()
 containerStart client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "start"]
+      , reqPath = ["containers", containerIdToText p1, "start"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "detachKeys") (containerStartParamsDetachKeys params)
@@ -1125,7 +1190,7 @@ mkContainerStatsParams =
 containerStats ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerStatsParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -1134,7 +1199,7 @@ containerStats client p1 params k =
   requestStream client
     Req
       { reqMethod = "GET"
-      , reqPath = ["containers", p1, "stats"]
+      , reqPath = ["containers", containerIdToText p1, "stats"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "stream") (containerStatsParamsStream params)
@@ -1150,7 +1215,7 @@ data ContainerStopParams = ContainerStopParams
   { -- | Signal to send to the container as an integer or string (e.g. \`SIGINT\`).
     containerStopParamsSignal :: Maybe Text
   , -- | Number of seconds to wait before killing the container
-    containerStopParamsT :: Maybe Int
+    containerStopParamsTimeout :: Maybe Int
   }
   deriving (Eq, Show, Generic)
 
@@ -1159,7 +1224,7 @@ mkContainerStopParams :: ContainerStopParams
 mkContainerStopParams =
   ContainerStopParams
     { containerStopParamsSignal = Nothing
-    , containerStopParamsT = Nothing
+    , containerStopParamsTimeout = Nothing
     }
 
 -- | Stop a container
@@ -1168,18 +1233,18 @@ mkContainerStopParams =
 containerStop ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerStopParams ->
   IO ()
 containerStop client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "stop"]
+      , reqPath = ["containers", containerIdToText p1, "stop"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "signal") (containerStopParamsSignal params)
-            , maybe [] (queryParam "t") (containerStopParamsT params)
+            , maybe [] (queryParam "t") (containerStopParamsTimeout params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -1208,14 +1273,14 @@ mkContainerTopParams =
 containerTop ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerTopParams ->
   IO ContainerTopResponse
 containerTop client p1 params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["containers", p1, "top"]
+      , reqPath = ["containers", containerIdToText p1, "top"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "ps_args") (containerTopParamsPsArgs params)
@@ -1223,6 +1288,14 @@ containerTop client p1 params =
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'containerUnpause\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ContainerUnpauseParams = ContainerUnpauseParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ContainerUnpauseParams', which has no fields yet.
+mkContainerUnpauseParams :: ContainerUnpauseParams
+mkContainerUnpauseParams = ContainerUnpauseParams
 
 -- | Unpause a container
 --
@@ -1232,17 +1305,26 @@ containerTop client p1 params =
 containerUnpause ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
+  ContainerUnpauseParams ->
   IO ()
-containerUnpause client p1 =
+containerUnpause client p1 _params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "unpause"]
+      , reqPath = ["containers", containerIdToText p1, "unpause"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'containerUpdate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ContainerUpdateParams = ContainerUpdateParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ContainerUpdateParams', which has no fields yet.
+mkContainerUpdateParams :: ContainerUpdateParams
+mkContainerUpdateParams = ContainerUpdateParams
 
 -- | Update a container
 --
@@ -1253,14 +1335,15 @@ containerUnpause client p1 =
 containerUpdate ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerUpdateRequest ->
+  ContainerUpdateParams ->
   IO ContainerUpdateResponse
-containerUpdate client p1 body =
+containerUpdate client p1 body _params =
   requestJson client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "update"]
+      , reqPath = ["containers", containerIdToText p1, "update"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Just (jsonBody body)
@@ -1271,7 +1354,7 @@ data ContainerWaitParams = ContainerWaitParams
   { -- | Wait until a container state reaches the given condition.
     --
     -- Defaults to \`not-running\` if omitted or empty.
-    containerWaitParamsCondition :: Maybe Text
+    containerWaitParamsCondition :: Maybe ContainerWaitCondition
   }
   deriving (Eq, Show, Generic)
 
@@ -1290,21 +1373,29 @@ mkContainerWaitParams =
 containerWait ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   ContainerWaitParams ->
   IO ContainerWaitResponse
 containerWait client p1 params =
   requestJson client
     Req
       { reqMethod = "POST"
-      , reqPath = ["containers", p1, "wait"]
+      , reqPath = ["containers", containerIdToText p1, "wait"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "condition") (containerWaitParamsCondition params)
+            [ maybe [] (enumParam containerWaitConditionToText "condition") (containerWaitParamsCondition params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'distributionInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data DistributionInspectParams = DistributionInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'DistributionInspectParams', which has no fields yet.
+mkDistributionInspectParams :: DistributionInspectParams
+mkDistributionInspectParams = DistributionInspectParams
 
 -- | Get image information from the registry
 --
@@ -1314,17 +1405,26 @@ containerWait client p1 params =
 distributionInspect ::
   Client ->
   -- | name: Image name or id
-  Text ->
+  ImageRef ->
+  DistributionInspectParams ->
   IO DistributionInspect
-distributionInspect client p1 =
+distributionInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["distribution", p1, "json"]
+      , reqPath = ["distribution", imageRefToText p1, "json"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'execInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ExecInspectParams = ExecInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ExecInspectParams', which has no fields yet.
+mkExecInspectParams :: ExecInspectParams
+mkExecInspectParams = ExecInspectParams
 
 -- | Inspect an exec instance
 --
@@ -1334,13 +1434,14 @@ distributionInspect client p1 =
 execInspect ::
   Client ->
   -- | id: Exec instance ID
-  Text ->
+  ExecId ->
+  ExecInspectParams ->
   IO ExecInspectResponse
-execInspect client p1 =
+execInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["exec", p1, "json"]
+      , reqPath = ["exec", execIdToText p1, "json"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -1349,9 +1450,9 @@ execInspect client p1 =
 -- | The query and header parameters of \'execResize\'.
 data ExecResizeParams = ExecResizeParams
   { -- | Height of the TTY session in characters
-    execResizeParamsH :: Int
+    execResizeParamsHeight :: Int
   , -- | Width of the TTY session in characters
-    execResizeParamsW :: Int
+    execResizeParamsWidth :: Int
   }
   deriving (Eq, Show, Generic)
 
@@ -1359,8 +1460,8 @@ data ExecResizeParams = ExecResizeParams
 mkExecResizeParams :: Int -> Int -> ExecResizeParams
 mkExecResizeParams x1 x2 =
   ExecResizeParams
-    { execResizeParamsH = x1
-    , execResizeParamsW = x2
+    { execResizeParamsHeight = x1
+    , execResizeParamsWidth = x2
     }
 
 -- | Resize an exec instance
@@ -1372,22 +1473,30 @@ mkExecResizeParams x1 x2 =
 execResize ::
   Client ->
   -- | id: Exec instance ID
-  Text ->
+  ExecId ->
   ExecResizeParams ->
   IO ()
 execResize client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["exec", p1, "resize"]
+      , reqPath = ["exec", execIdToText p1, "resize"]
       , reqQuery =
           concat
-            [ queryParam "h" (execResizeParamsH params)
-            , queryParam "w" (execResizeParamsW params)
+            [ queryParam "h" (execResizeParamsHeight params)
+            , queryParam "w" (execResizeParamsWidth params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'execStart\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ExecStartParams = ExecStartParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ExecStartParams', which has no fields yet.
+mkExecStartParams :: ExecStartParams
+mkExecStartParams = ExecStartParams
 
 -- | Start an exec instance
 --
@@ -1399,19 +1508,20 @@ execResize client p1 params =
 execStart ::
   Client ->
   -- | id: Exec instance ID
-  Text ->
-  Maybe ExecStartConfig ->
+  ExecId ->
+  ExecStartConfig ->
+  ExecStartParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
   IO a
-execStart client p1 body k =
+execStart client p1 body _params k =
   requestStream client
     Req
       { reqMethod = "POST"
-      , reqPath = ["exec", p1, "start"]
+      , reqPath = ["exec", execIdToText p1, "start"]
       , reqQuery = []
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
     k
 
@@ -1455,43 +1565,43 @@ data ImageBuildParams = ImageBuildParams
   { -- | Path within the build context to the \`Dockerfile\`. This is ignored if \`remote\` is specified and points to an external \`Dockerfile\`.
     imageBuildParamsDockerfile :: Maybe Text
   , -- | A name and optional tag to apply to the image in the \`name:tag\` format. If you omit the tag the default \`latest\` value is assumed. You can provide several \`t\` parameters.
-    imageBuildParamsT :: Maybe Text
+    imageBuildParamsTag :: Maybe Text
   , -- | Extra hosts to add to \/etc\/hosts
-    imageBuildParamsExtrahosts :: Maybe Text
+    imageBuildParamsExtraHosts :: Maybe Text
   , -- | A Git repository URI or HTTP\/HTTPS context URI. If the URI points to a single text file, the file’s contents are placed into a file called \`Dockerfile\` and the image is built from that file. If the URI points to a tarball, the file is downloaded by the daemon and the contents therein used as the context for the build. If the URI points to a tarball and the \`dockerfile\` parameter is also specified, there must be a file with the corresponding path inside the tarball.
     imageBuildParamsRemote :: Maybe Text
   , -- | Suppress verbose build output.
-    imageBuildParamsQ :: Maybe Bool
+    imageBuildParamsQuiet :: Maybe Bool
   , -- | Do not use the cache when building the image.
-    imageBuildParamsNocache :: Maybe Bool
+    imageBuildParamsNoCache :: Maybe Bool
   , -- | JSON array of images used for build cache resolution.
-    imageBuildParamsCachefrom :: Maybe [Text]
+    imageBuildParamsCacheFrom :: Maybe [Text]
   , -- | Attempt to pull the image even if an older image exists locally.
     imageBuildParamsPull :: Maybe Text
   , -- | Remove intermediate containers after a successful build.
     imageBuildParamsRm :: Maybe Bool
   , -- | Always remove intermediate containers, even upon failure.
-    imageBuildParamsForcerm :: Maybe Bool
+    imageBuildParamsForceRm :: Maybe Bool
   , -- | Set memory limit for build.
     imageBuildParamsMemory :: Maybe Int64
   , -- | Total memory (memory + swap). Set as \`-1\` to disable swap.
-    imageBuildParamsMemswap :: Maybe Int64
+    imageBuildParamsMemSwap :: Maybe Int64
   , -- | CPU shares (relative weight).
-    imageBuildParamsCpushares :: Maybe Int64
+    imageBuildParamsCpuShares :: Maybe Int64
   , -- | CPUs in which to allow execution (e.g., \`0-3\`, \`0,1\`).
-    imageBuildParamsCpusetcpus :: Maybe Text
+    imageBuildParamsCpusetCpus :: Maybe Text
   , -- | The length of a CPU period in microseconds.
-    imageBuildParamsCpuperiod :: Maybe Int64
+    imageBuildParamsCpuPeriod :: Maybe Int64
   , -- | Microseconds of CPU time that the container can get in a CPU period.
-    imageBuildParamsCpuquota :: Maybe Int64
+    imageBuildParamsCpuQuota :: Maybe Int64
   , -- | JSON map of string pairs for build-time variables. Users pass these values at build-time. Docker uses the buildargs as the environment context for commands run via the \`Dockerfile\` RUN instruction, or for variable expansion in other \`Dockerfile\` instructions. This is not meant for passing secret values.
     --
     -- For example, the build arg \`FOO=bar\` would become \`{\"FOO\":\"bar\"}\` in JSON. This would result in the query parameter \`buildargs={\"FOO\":\"bar\"}\`. Note that \`{\"FOO\":\"bar\"}\` should be URI component encoded.
     --
     -- [Read more about the buildargs instruction.](https:\/\/docs.docker.com\/engine\/reference\/builder\/\#arg)
-    imageBuildParamsBuildargs :: Maybe (Map Text Text)
+    imageBuildParamsBuildArgs :: Maybe (Map Text Text)
   , -- | Size of \`\/dev\/shm\` in bytes. The size must be greater than 0. If omitted the system uses 64MB.
-    imageBuildParamsShmsize :: Maybe Int64
+    imageBuildParamsShmSize :: Maybe Int64
   , -- | Squash the resulting images layers into a single layer. *(Experimental release only.)*
     imageBuildParamsSquash :: Maybe Bool
   , -- | Arbitrary key\/value labels to set on the image, as a JSON map of string pairs.
@@ -1500,7 +1610,7 @@ data ImageBuildParams = ImageBuildParams
     -- standard values are: \`bridge\`, \`host\`, \`none\`, and \`container:\<name|id>\`.
     -- Any other value is taken as a custom network\'s name or ID to which this
     -- container should connect to.
-    imageBuildParamsNetworkmode :: Maybe Text
+    imageBuildParamsNetworkMode :: Maybe Text
   , imageBuildParamsContentType :: Maybe Text
   , -- | This is a base64-encoded JSON object with auth configurations for multiple registries that a build may refer to.
     --
@@ -1550,26 +1660,26 @@ mkImageBuildParams :: ImageBuildParams
 mkImageBuildParams =
   ImageBuildParams
     { imageBuildParamsDockerfile = Nothing
-    , imageBuildParamsT = Nothing
-    , imageBuildParamsExtrahosts = Nothing
+    , imageBuildParamsTag = Nothing
+    , imageBuildParamsExtraHosts = Nothing
     , imageBuildParamsRemote = Nothing
-    , imageBuildParamsQ = Nothing
-    , imageBuildParamsNocache = Nothing
-    , imageBuildParamsCachefrom = Nothing
+    , imageBuildParamsQuiet = Nothing
+    , imageBuildParamsNoCache = Nothing
+    , imageBuildParamsCacheFrom = Nothing
     , imageBuildParamsPull = Nothing
     , imageBuildParamsRm = Nothing
-    , imageBuildParamsForcerm = Nothing
+    , imageBuildParamsForceRm = Nothing
     , imageBuildParamsMemory = Nothing
-    , imageBuildParamsMemswap = Nothing
-    , imageBuildParamsCpushares = Nothing
-    , imageBuildParamsCpusetcpus = Nothing
-    , imageBuildParamsCpuperiod = Nothing
-    , imageBuildParamsCpuquota = Nothing
-    , imageBuildParamsBuildargs = Nothing
-    , imageBuildParamsShmsize = Nothing
+    , imageBuildParamsMemSwap = Nothing
+    , imageBuildParamsCpuShares = Nothing
+    , imageBuildParamsCpusetCpus = Nothing
+    , imageBuildParamsCpuPeriod = Nothing
+    , imageBuildParamsCpuQuota = Nothing
+    , imageBuildParamsBuildArgs = Nothing
+    , imageBuildParamsShmSize = Nothing
     , imageBuildParamsSquash = Nothing
     , imageBuildParamsLabels = Nothing
-    , imageBuildParamsNetworkmode = Nothing
+    , imageBuildParamsNetworkMode = Nothing
     , imageBuildParamsContentType = Nothing
     , imageBuildParamsXRegistryConfig = Nothing
     , imageBuildParamsPlatform = Nothing
@@ -1592,7 +1702,7 @@ mkImageBuildParams =
 imageBuild ::
   Client ->
   -- | A tar archive compressed with one of the following algorithms: identity (no compression), gzip, bzip2, xz.
-  Maybe Body ->
+  Body ->
   ImageBuildParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -1605,26 +1715,26 @@ imageBuild client body params k =
       , reqQuery =
           concat
             [ maybe [] (queryParam "dockerfile") (imageBuildParamsDockerfile params)
-            , maybe [] (queryParam "t") (imageBuildParamsT params)
-            , maybe [] (queryParam "extrahosts") (imageBuildParamsExtrahosts params)
+            , maybe [] (queryParam "t") (imageBuildParamsTag params)
+            , maybe [] (queryParam "extrahosts") (imageBuildParamsExtraHosts params)
             , maybe [] (queryParam "remote") (imageBuildParamsRemote params)
-            , maybe [] (queryParam "q") (imageBuildParamsQ params)
-            , maybe [] (queryParam "nocache") (imageBuildParamsNocache params)
-            , maybe [] (jsonQueryParam "cachefrom") (imageBuildParamsCachefrom params)
+            , maybe [] (queryParam "q") (imageBuildParamsQuiet params)
+            , maybe [] (queryParam "nocache") (imageBuildParamsNoCache params)
+            , maybe [] (jsonQueryParam "cachefrom") (imageBuildParamsCacheFrom params)
             , maybe [] (queryParam "pull") (imageBuildParamsPull params)
             , maybe [] (queryParam "rm") (imageBuildParamsRm params)
-            , maybe [] (queryParam "forcerm") (imageBuildParamsForcerm params)
+            , maybe [] (queryParam "forcerm") (imageBuildParamsForceRm params)
             , maybe [] (queryParam "memory") (imageBuildParamsMemory params)
-            , maybe [] (queryParam "memswap") (imageBuildParamsMemswap params)
-            , maybe [] (queryParam "cpushares") (imageBuildParamsCpushares params)
-            , maybe [] (queryParam "cpusetcpus") (imageBuildParamsCpusetcpus params)
-            , maybe [] (queryParam "cpuperiod") (imageBuildParamsCpuperiod params)
-            , maybe [] (queryParam "cpuquota") (imageBuildParamsCpuquota params)
-            , maybe [] (jsonQueryParam "buildargs") (imageBuildParamsBuildargs params)
-            , maybe [] (queryParam "shmsize") (imageBuildParamsShmsize params)
+            , maybe [] (queryParam "memswap") (imageBuildParamsMemSwap params)
+            , maybe [] (queryParam "cpushares") (imageBuildParamsCpuShares params)
+            , maybe [] (queryParam "cpusetcpus") (imageBuildParamsCpusetCpus params)
+            , maybe [] (queryParam "cpuperiod") (imageBuildParamsCpuPeriod params)
+            , maybe [] (queryParam "cpuquota") (imageBuildParamsCpuQuota params)
+            , maybe [] (jsonQueryParam "buildargs") (imageBuildParamsBuildArgs params)
+            , maybe [] (queryParam "shmsize") (imageBuildParamsShmSize params)
             , maybe [] (queryParam "squash") (imageBuildParamsSquash params)
             , maybe [] (jsonQueryParam "labels") (imageBuildParamsLabels params)
-            , maybe [] (queryParam "networkmode") (imageBuildParamsNetworkmode params)
+            , maybe [] (queryParam "networkmode") (imageBuildParamsNetworkMode params)
             , maybe [] (queryParam "platform") (imageBuildParamsPlatform params)
             , maybe [] (queryParam "target") (imageBuildParamsTarget params)
             , maybe [] (jsonQueryParam "outputs") (imageBuildParamsOutputs params)
@@ -1635,7 +1745,7 @@ imageBuild client body params k =
             [ maybe [] (headerParam "Content-type") (imageBuildParamsContentType params)
             , maybe [] (authHeaderParam "X-Registry-Config") (imageBuildParamsXRegistryConfig params)
             ]
-      , reqBody = rawBody <$> body
+      , reqBody = Just (rawBody body)
       }
     k
 
@@ -1677,7 +1787,7 @@ mkImageCommitParams =
 imageCommit ::
   Client ->
   -- | The container configuration
-  Maybe ContainerConfig ->
+  ContainerConfig ->
   ImageCommitParams ->
   IO IdResponse
 imageCommit client body params =
@@ -1696,7 +1806,7 @@ imageCommit client body params =
             , maybe [] (queryParam "changes") (imageCommitParamsChanges params)
             ]
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
 
 -- | The query and header parameters of \'imageCreate\'.
@@ -1798,7 +1908,7 @@ data ImageDeleteParams = ImageDeleteParams
   { -- | Remove the image even if it is being used by stopped containers or has other tags
     imageDeleteParamsForce :: Maybe Bool
   , -- | Do not delete untagged parent images
-    imageDeleteParamsNoprune :: Maybe Bool
+    imageDeleteParamsNoPrune :: Maybe Bool
   }
   deriving (Eq, Show, Generic)
 
@@ -1807,7 +1917,7 @@ mkImageDeleteParams :: ImageDeleteParams
 mkImageDeleteParams =
   ImageDeleteParams
     { imageDeleteParamsForce = Nothing
-    , imageDeleteParamsNoprune = Nothing
+    , imageDeleteParamsNoPrune = Nothing
     }
 
 -- | Remove an image
@@ -1822,22 +1932,30 @@ mkImageDeleteParams =
 imageDelete ::
   Client ->
   -- | name: Image name or ID
-  Text ->
+  ImageRef ->
   ImageDeleteParams ->
   IO [ImageDeleteResponseItem]
 imageDelete client p1 params =
   requestList client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["images", p1]
+      , reqPath = ["images", imageRefToText p1]
       , reqQuery =
           concat
             [ maybe [] (queryParam "force") (imageDeleteParamsForce params)
-            , maybe [] (queryParam "noprune") (imageDeleteParamsNoprune params)
+            , maybe [] (queryParam "noprune") (imageDeleteParamsNoPrune params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'imageGet\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ImageGetParams = ImageGetParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ImageGetParams', which has no fields yet.
+mkImageGetParams :: ImageGetParams
+mkImageGetParams = ImageGetParams
 
 -- | Export an image
 --
@@ -1865,15 +1983,16 @@ imageDelete client p1 params =
 imageGet ::
   Client ->
   -- | name: Image name or ID
-  Text ->
+  ImageRef ->
+  ImageGetParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
   IO a
-imageGet client p1 k =
+imageGet client p1 _params k =
   requestStream client
     Req
       { reqMethod = "GET"
-      , reqPath = ["images", p1, "get"]
+      , reqPath = ["images", imageRefToText p1, "get"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -1928,6 +2047,14 @@ imageGetAll client params k =
       }
     k
 
+-- | The query and header parameters of \'imageHistory\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ImageHistoryParams = ImageHistoryParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ImageHistoryParams', which has no fields yet.
+mkImageHistoryParams :: ImageHistoryParams
+mkImageHistoryParams = ImageHistoryParams
+
 -- | Get the history of an image
 --
 -- Return parent layers of an image.
@@ -1936,17 +2063,26 @@ imageGetAll client params k =
 imageHistory ::
   Client ->
   -- | name: Image name or ID
-  Text ->
+  ImageRef ->
+  ImageHistoryParams ->
   IO [ImageHistoryResponseItem]
-imageHistory client p1 =
+imageHistory client p1 _params =
   requestList client
     Req
       { reqMethod = "GET"
-      , reqPath = ["images", p1, "history"]
+      , reqPath = ["images", imageRefToText p1, "history"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'imageInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ImageInspectParams = ImageInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ImageInspectParams', which has no fields yet.
+mkImageInspectParams :: ImageInspectParams
+mkImageInspectParams = ImageInspectParams
 
 -- | Inspect an image
 --
@@ -1956,13 +2092,14 @@ imageHistory client p1 =
 imageInspect ::
   Client ->
   -- | name: Image name or id
-  Text ->
+  ImageRef ->
+  ImageInspectParams ->
   IO ImageInspect
-imageInspect client p1 =
+imageInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["images", p1, "json"]
+      , reqPath = ["images", imageRefToText p1, "json"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -2050,7 +2187,7 @@ mkImageLoadParams =
 imageLoad ::
   Client ->
   -- | Tar archive containing images
-  Maybe Body ->
+  Body ->
   ImageLoadParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -2065,7 +2202,7 @@ imageLoad client body params k =
             [ maybe [] (queryParam "quiet") (imageLoadParamsQuiet params)
             ]
       , reqHeaders = []
-      , reqBody = rawBody <$> body
+      , reqBody = Just (rawBody body)
       }
     k
 
@@ -2152,7 +2289,7 @@ imagePush ::
   -- considered equivalent to \`registry.example.com\/myimage\`.
   --
   -- Use the \`tag\` parameter to specify the tag to push.
-  Text ->
+  ImageRef ->
   ImagePushParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -2161,7 +2298,7 @@ imagePush client p1 params k =
   requestStream client
     Req
       { reqMethod = "POST"
-      , reqPath = ["images", p1, "push"]
+      , reqPath = ["images", imageRefToText p1, "push"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "tag") (imagePushParamsTag params)
@@ -2255,14 +2392,14 @@ mkImageTagParams =
 imageTag ::
   Client ->
   -- | name: Image name or ID to tag.
-  Text ->
+  ImageRef ->
   ImageTagParams ->
   IO ()
 imageTag client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["images", p1, "tag"]
+      , reqPath = ["images", imageRefToText p1, "tag"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "repo") (imageTagParamsRepo params)
@@ -2272,6 +2409,14 @@ imageTag client p1 params =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'networkConnect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data NetworkConnectParams = NetworkConnectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'NetworkConnectParams', which has no fields yet.
+mkNetworkConnectParams :: NetworkConnectParams
+mkNetworkConnectParams = NetworkConnectParams
+
 -- | Connect a container to a network
 --
 -- The network must be either a local-scoped network or a swarm-scoped network with the \`attachable\` option set. A network cannot be re-attached to a running container
@@ -2280,18 +2425,27 @@ imageTag client p1 params =
 networkConnect ::
   Client ->
   -- | id: Network ID or name
-  Text ->
+  NetworkId ->
   NetworkConnectRequest ->
+  NetworkConnectParams ->
   IO ()
-networkConnect client p1 body =
+networkConnect client p1 body _params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["networks", p1, "connect"]
+      , reqPath = ["networks", networkIdToText p1, "connect"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Just (jsonBody body)
       }
+
+-- | The query and header parameters of \'networkCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data NetworkCreateParams = NetworkCreateParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'NetworkCreateParams', which has no fields yet.
+mkNetworkCreateParams :: NetworkCreateParams
+mkNetworkCreateParams = NetworkCreateParams
 
 -- | Create a network
 --
@@ -2300,8 +2454,9 @@ networkCreate ::
   Client ->
   -- | Network configuration
   NetworkCreateRequest ->
+  NetworkCreateParams ->
   IO NetworkCreateResponse
-networkCreate client body =
+networkCreate client body _params =
   requestJson client
     Req
       { reqMethod = "POST"
@@ -2311,23 +2466,40 @@ networkCreate client body =
       , reqBody = Just (jsonBody body)
       }
 
+-- | The query and header parameters of \'networkDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data NetworkDeleteParams = NetworkDeleteParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'NetworkDeleteParams', which has no fields yet.
+mkNetworkDeleteParams :: NetworkDeleteParams
+mkNetworkDeleteParams = NetworkDeleteParams
+
 -- | Remove a network
 --
 -- @DELETE \/networks\/{id}@
 networkDelete ::
   Client ->
   -- | id: Network ID or name
-  Text ->
+  NetworkId ->
+  NetworkDeleteParams ->
   IO ()
-networkDelete client p1 =
+networkDelete client p1 _params =
   requestUnit client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["networks", p1]
+      , reqPath = ["networks", networkIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'networkDisconnect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data NetworkDisconnectParams = NetworkDisconnectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'NetworkDisconnectParams', which has no fields yet.
+mkNetworkDisconnectParams :: NetworkDisconnectParams
+mkNetworkDisconnectParams = NetworkDisconnectParams
 
 -- | Disconnect a container from a network
 --
@@ -2335,14 +2507,15 @@ networkDelete client p1 =
 networkDisconnect ::
   Client ->
   -- | id: Network ID or name
-  Text ->
+  NetworkId ->
   NetworkDisconnectRequest ->
+  NetworkDisconnectParams ->
   IO ()
-networkDisconnect client p1 body =
+networkDisconnect client p1 body _params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["networks", p1, "disconnect"]
+      , reqPath = ["networks", networkIdToText p1, "disconnect"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Just (jsonBody body)
@@ -2371,14 +2544,14 @@ mkNetworkInspectParams =
 networkInspect ::
   Client ->
   -- | id: Network ID or name
-  Text ->
+  NetworkId ->
   NetworkInspectParams ->
   IO Network
 networkInspect client p1 params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["networks", p1]
+      , reqPath = ["networks", networkIdToText p1]
       , reqQuery =
           concat
             [ maybe [] (queryParam "verbose") (networkInspectParamsVerbose params)
@@ -2501,14 +2674,14 @@ mkNodeDeleteParams =
 nodeDelete ::
   Client ->
   -- | id: The ID or name of the node
-  Text ->
+  NodeId ->
   NodeDeleteParams ->
   IO ()
 nodeDelete client p1 params =
   requestUnit client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["nodes", p1]
+      , reqPath = ["nodes", nodeIdToText p1]
       , reqQuery =
           concat
             [ maybe [] (queryParam "force") (nodeDeleteParamsForce params)
@@ -2517,19 +2690,28 @@ nodeDelete client p1 params =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'nodeInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data NodeInspectParams = NodeInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'NodeInspectParams', which has no fields yet.
+mkNodeInspectParams :: NodeInspectParams
+mkNodeInspectParams = NodeInspectParams
+
 -- | Inspect a node
 --
 -- @GET \/nodes\/{id}@
 nodeInspect ::
   Client ->
   -- | id: The ID or name of the node
-  Text ->
+  NodeId ->
+  NodeInspectParams ->
   IO Node
-nodeInspect client p1 =
+nodeInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["nodes", p1]
+      , reqPath = ["nodes", nodeIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -2598,21 +2780,21 @@ mkNodeUpdateParams x1 =
 nodeUpdate ::
   Client ->
   -- | id: The ID of the node
-  Text ->
-  Maybe NodeSpec ->
+  NodeId ->
+  NodeSpec ->
   NodeUpdateParams ->
   IO ()
 nodeUpdate client p1 body params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["nodes", p1, "update"]
+      , reqPath = ["nodes", nodeIdToText p1, "update"]
       , reqQuery =
           concat
             [ queryParam "version" (nodeUpdateParamsVersion params)
             ]
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
 
 -- | The query and header parameters of \'pluginCreate\'.
@@ -2636,7 +2818,7 @@ mkPluginCreateParams x1 =
 pluginCreate ::
   Client ->
   -- | Path to tar containing plugin rootfs and manifest
-  Maybe Body ->
+  Body ->
   PluginCreateParams ->
   IO ()
 pluginCreate client body params =
@@ -2649,7 +2831,7 @@ pluginCreate client body params =
             [ queryParam "name" (pluginCreateParamsName params)
             ]
       , reqHeaders = []
-      , reqBody = rawBody <$> body
+      , reqBody = Just (rawBody body)
       }
 
 -- | The query and header parameters of \'pluginDelete\'.
@@ -2674,14 +2856,14 @@ pluginDelete ::
   Client ->
   -- | name: The name of the plugin. The \`:latest\` tag is optional, and is the
   -- default if omitted.
-  Text ->
+  PluginName ->
   PluginDeleteParams ->
   IO Plugin
 pluginDelete client p1 params =
   requestJson client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["plugins", p1]
+      , reqPath = ["plugins", pluginNameToText p1]
       , reqQuery =
           concat
             [ maybe [] (queryParam "force") (pluginDeleteParamsForce params)
@@ -2711,14 +2893,14 @@ pluginDisable ::
   Client ->
   -- | name: The name of the plugin. The \`:latest\` tag is optional, and is the
   -- default if omitted.
-  Text ->
+  PluginName ->
   PluginDisableParams ->
   IO ()
 pluginDisable client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["plugins", p1, "disable"]
+      , reqPath = ["plugins", pluginNameToText p1, "disable"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "force") (pluginDisableParamsForce params)
@@ -2748,14 +2930,14 @@ pluginEnable ::
   Client ->
   -- | name: The name of the plugin. The \`:latest\` tag is optional, and is the
   -- default if omitted.
-  Text ->
+  PluginName ->
   PluginEnableParams ->
   IO ()
 pluginEnable client p1 params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["plugins", p1, "enable"]
+      , reqPath = ["plugins", pluginNameToText p1, "enable"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "timeout") (pluginEnableParamsTimeout params)
@@ -2764,6 +2946,14 @@ pluginEnable client p1 params =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'pluginInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data PluginInspectParams = PluginInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'PluginInspectParams', which has no fields yet.
+mkPluginInspectParams :: PluginInspectParams
+mkPluginInspectParams = PluginInspectParams
+
 -- | Inspect a plugin
 --
 -- @GET \/plugins\/{name}\/json@
@@ -2771,13 +2961,14 @@ pluginInspect ::
   Client ->
   -- | name: The name of the plugin. The \`:latest\` tag is optional, and is the
   -- default if omitted.
-  Text ->
+  PluginName ->
+  PluginInspectParams ->
   IO Plugin
-pluginInspect client p1 =
+pluginInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["plugins", p1, "json"]
+      , reqPath = ["plugins", pluginNameToText p1, "json"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -2861,7 +3052,7 @@ mkPluginPullParams x1 =
 -- @POST \/plugins\/pull@
 pluginPull ::
   Client ->
-  Maybe [PluginPrivilege] ->
+  [PluginPrivilege] ->
   PluginPullParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -2880,9 +3071,17 @@ pluginPull client body params k =
           concat
             [ maybe [] (authHeaderParam "X-Registry-Auth") (pluginPullParamsXRegistryAuth params)
             ]
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
     k
+
+-- | The query and header parameters of \'pluginPush\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data PluginPushParams = PluginPushParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'PluginPushParams', which has no fields yet.
+mkPluginPushParams :: PluginPushParams
+mkPluginPushParams = PluginPushParams
 
 -- | Push a plugin
 --
@@ -2893,20 +3092,29 @@ pluginPush ::
   Client ->
   -- | name: The name of the plugin. The \`:latest\` tag is optional, and is the
   -- default if omitted.
-  Text ->
+  PluginName ->
+  PluginPushParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
   IO a
-pluginPush client p1 k =
+pluginPush client p1 _params k =
   requestStream client
     Req
       { reqMethod = "POST"
-      , reqPath = ["plugins", p1, "push"]
+      , reqPath = ["plugins", pluginNameToText p1, "push"]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
       }
     k
+
+-- | The query and header parameters of \'pluginSet\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data PluginSetParams = PluginSetParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'PluginSetParams', which has no fields yet.
+mkPluginSetParams :: PluginSetParams
+mkPluginSetParams = PluginSetParams
 
 -- | Configure a plugin
 --
@@ -2915,17 +3123,18 @@ pluginSet ::
   Client ->
   -- | name: The name of the plugin. The \`:latest\` tag is optional, and is the
   -- default if omitted.
-  Text ->
-  Maybe [Text] ->
+  PluginName ->
+  [Text] ->
+  PluginSetParams ->
   IO ()
-pluginSet client p1 body =
+pluginSet client p1 body _params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["plugins", p1, "set"]
+      , reqPath = ["plugins", pluginNameToText p1, "set"]
       , reqQuery = []
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
 
 -- | The query and header parameters of \'pluginUpgrade\'.
@@ -2958,8 +3167,8 @@ pluginUpgrade ::
   Client ->
   -- | name: The name of the plugin. The \`:latest\` tag is optional, and is the
   -- default if omitted.
-  Text ->
-  Maybe [PluginPrivilege] ->
+  PluginName ->
+  [PluginPrivilege] ->
   PluginUpgradeParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -2968,7 +3177,7 @@ pluginUpgrade client p1 body params k =
   requestStream client
     Req
       { reqMethod = "POST"
-      , reqPath = ["plugins", p1, "upgrade"]
+      , reqPath = ["plugins", pluginNameToText p1, "upgrade"]
       , reqQuery =
           concat
             [ queryParam "remote" (pluginUpgradeParamsRemote params)
@@ -2977,7 +3186,7 @@ pluginUpgrade client p1 body params k =
           concat
             [ maybe [] (authHeaderParam "X-Registry-Auth") (pluginUpgradeParamsXRegistryAuth params)
             ]
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
     k
 
@@ -3014,7 +3223,7 @@ mkPutContainerArchiveParams x1 =
 putContainerArchive ::
   Client ->
   -- | id: ID or name of the container
-  Text ->
+  ContainerId ->
   -- | The input stream must be a tar archive compressed with one of the
   -- following algorithms: \`identity\` (no compression), \`gzip\`, \`bzip2\`,
   -- or \`xz\`.
@@ -3025,7 +3234,7 @@ putContainerArchive client p1 body params =
   requestUnit client
     Req
       { reqMethod = "PUT"
-      , reqPath = ["containers", p1, "archive"]
+      , reqPath = ["containers", containerIdToText p1, "archive"]
       , reqQuery =
           concat
             [ queryParam "path" (putContainerArchiveParamsPath params)
@@ -3036,22 +3245,39 @@ putContainerArchive client p1 body params =
       , reqBody = Just (rawBody body)
       }
 
+-- | The query and header parameters of \'secretCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SecretCreateParams = SecretCreateParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SecretCreateParams', which has no fields yet.
+mkSecretCreateParams :: SecretCreateParams
+mkSecretCreateParams = SecretCreateParams
+
 -- | Create a secret
 --
 -- @POST \/secrets\/create@
 secretCreate ::
   Client ->
-  Maybe SecretSpec ->
+  SecretSpec ->
+  SecretCreateParams ->
   IO IdResponse
-secretCreate client body =
+secretCreate client body _params =
   requestJson client
     Req
       { reqMethod = "POST"
       , reqPath = ["secrets", "create"]
       , reqQuery = []
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
+
+-- | The query and header parameters of \'secretDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SecretDeleteParams = SecretDeleteParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SecretDeleteParams', which has no fields yet.
+mkSecretDeleteParams :: SecretDeleteParams
+mkSecretDeleteParams = SecretDeleteParams
 
 -- | Delete a secret
 --
@@ -3059,17 +3285,26 @@ secretCreate client body =
 secretDelete ::
   Client ->
   -- | id: ID of the secret
-  Text ->
+  SecretId ->
+  SecretDeleteParams ->
   IO ()
-secretDelete client p1 =
+secretDelete client p1 _params =
   requestUnit client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["secrets", p1]
+      , reqPath = ["secrets", secretIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
       }
+
+-- | The query and header parameters of \'secretInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SecretInspectParams = SecretInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SecretInspectParams', which has no fields yet.
+mkSecretInspectParams :: SecretInspectParams
+mkSecretInspectParams = SecretInspectParams
 
 -- | Inspect a secret
 --
@@ -3077,13 +3312,14 @@ secretDelete client p1 =
 secretInspect ::
   Client ->
   -- | id: ID of the secret
-  Text ->
+  SecretId ->
+  SecretInspectParams ->
   IO Secret
-secretInspect client p1 =
+secretInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["secrets", p1]
+      , reqPath = ["secrets", secretIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -3152,24 +3388,24 @@ mkSecretUpdateParams x1 =
 secretUpdate ::
   Client ->
   -- | id: The ID or name of the secret
-  Text ->
+  SecretId ->
   -- | The spec of the secret to update. Currently, only the Labels field
   -- can be updated. All other fields must remain unchanged from the
   -- [SecretInspect endpoint](\#operation\/SecretInspect) response values.
-  Maybe SecretSpec ->
+  SecretSpec ->
   SecretUpdateParams ->
   IO ()
 secretUpdate client p1 body params =
   requestUnit client
     Req
       { reqMethod = "POST"
-      , reqPath = ["secrets", p1, "update"]
+      , reqPath = ["secrets", secretIdToText p1, "update"]
       , reqQuery =
           concat
             [ queryParam "version" (secretUpdateParamsVersion params)
             ]
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
 
 -- | The query and header parameters of \'serviceCreate\'.
@@ -3211,19 +3447,28 @@ serviceCreate client body params =
       , reqBody = Just (jsonBody body)
       }
 
+-- | The query and header parameters of \'serviceDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data ServiceDeleteParams = ServiceDeleteParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'ServiceDeleteParams', which has no fields yet.
+mkServiceDeleteParams :: ServiceDeleteParams
+mkServiceDeleteParams = ServiceDeleteParams
+
 -- | Delete a service
 --
 -- @DELETE \/services\/{id}@
 serviceDelete ::
   Client ->
   -- | id: ID or name of service.
-  Text ->
+  ServiceId ->
+  ServiceDeleteParams ->
   IO ()
-serviceDelete client p1 =
+serviceDelete client p1 _params =
   requestUnit client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["services", p1]
+      , reqPath = ["services", serviceIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -3249,14 +3494,14 @@ mkServiceInspectParams =
 serviceInspect ::
   Client ->
   -- | id: ID or name of service.
-  Text ->
+  ServiceId ->
   ServiceInspectParams ->
   IO Service
 serviceInspect client p1 params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["services", p1]
+      , reqPath = ["services", serviceIdToText p1]
       , reqQuery =
           concat
             [ maybe [] (queryParam "insertDefaults") (serviceInspectParamsInsertDefaults params)
@@ -3356,7 +3601,7 @@ mkServiceLogsParams =
 serviceLogs ::
   Client ->
   -- | id: ID or name of the service
-  Text ->
+  ServiceId ->
   ServiceLogsParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -3365,7 +3610,7 @@ serviceLogs client p1 params k =
   requestStream client
     Req
       { reqMethod = "GET"
-      , reqPath = ["services", p1, "logs"]
+      , reqPath = ["services", serviceIdToText p1, "logs"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "details") (serviceLogsParamsDetails params)
@@ -3421,7 +3666,7 @@ mkServiceUpdateParams x1 =
 serviceUpdate ::
   Client ->
   -- | id: ID or name of service.
-  Text ->
+  ServiceId ->
   ServiceSpec ->
   ServiceUpdateParams ->
   IO ServiceUpdateResponse
@@ -3429,7 +3674,7 @@ serviceUpdate client p1 body params =
   requestJson client
     Req
       { reqMethod = "POST"
-      , reqPath = ["services", p1, "update"]
+      , reqPath = ["services", serviceIdToText p1, "update"]
       , reqQuery =
           concat
             [ queryParam "version" (serviceUpdateParamsVersion params)
@@ -3443,14 +3688,23 @@ serviceUpdate client p1 body params =
       , reqBody = Just (jsonBody body)
       }
 
+-- | The query and header parameters of \'swarmInit\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SwarmInitParams = SwarmInitParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SwarmInitParams', which has no fields yet.
+mkSwarmInitParams :: SwarmInitParams
+mkSwarmInitParams = SwarmInitParams
+
 -- | Initialize a new swarm
 --
 -- @POST \/swarm\/init@
 swarmInit ::
   Client ->
   SwarmInitRequest ->
+  SwarmInitParams ->
   IO Text
-swarmInit client body =
+swarmInit client body _params =
   requestJson client
     Req
       { reqMethod = "POST"
@@ -3460,13 +3714,22 @@ swarmInit client body =
       , reqBody = Just (jsonBody body)
       }
 
+-- | The query and header parameters of \'swarmInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SwarmInspectParams = SwarmInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SwarmInspectParams', which has no fields yet.
+mkSwarmInspectParams :: SwarmInspectParams
+mkSwarmInspectParams = SwarmInspectParams
+
 -- | Inspect swarm
 --
 -- @GET \/swarm@
 swarmInspect ::
   Client ->
+  SwarmInspectParams ->
   IO Swarm
-swarmInspect client =
+swarmInspect client _params =
   requestJson client
     Req
       { reqMethod = "GET"
@@ -3476,14 +3739,23 @@ swarmInspect client =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'swarmJoin\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SwarmJoinParams = SwarmJoinParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SwarmJoinParams', which has no fields yet.
+mkSwarmJoinParams :: SwarmJoinParams
+mkSwarmJoinParams = SwarmJoinParams
+
 -- | Join an existing swarm
 --
 -- @POST \/swarm\/join@
 swarmJoin ::
   Client ->
   SwarmJoinRequest ->
+  SwarmJoinParams ->
   IO ()
-swarmJoin client body =
+swarmJoin client body _params =
   requestUnit client
     Req
       { reqMethod = "POST"
@@ -3528,14 +3800,23 @@ swarmLeave client params =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'swarmUnlock\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SwarmUnlockParams = SwarmUnlockParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SwarmUnlockParams', which has no fields yet.
+mkSwarmUnlockParams :: SwarmUnlockParams
+mkSwarmUnlockParams = SwarmUnlockParams
+
 -- | Unlock a locked manager
 --
 -- @POST \/swarm\/unlock@
 swarmUnlock ::
   Client ->
   SwarmUnlockRequest ->
+  SwarmUnlockParams ->
   IO ()
-swarmUnlock client body =
+swarmUnlock client body _params =
   requestUnit client
     Req
       { reqMethod = "POST"
@@ -3545,13 +3826,22 @@ swarmUnlock client body =
       , reqBody = Just (jsonBody body)
       }
 
+-- | The query and header parameters of \'swarmUnlockkey\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SwarmUnlockkeyParams = SwarmUnlockkeyParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SwarmUnlockkeyParams', which has no fields yet.
+mkSwarmUnlockkeyParams :: SwarmUnlockkeyParams
+mkSwarmUnlockkeyParams = SwarmUnlockkeyParams
+
 -- | Get the unlock key
 --
 -- @GET \/swarm\/unlockkey@
 swarmUnlockkey ::
   Client ->
+  SwarmUnlockkeyParams ->
   IO UnlockKeyResponse
-swarmUnlockkey client =
+swarmUnlockkey client _params =
   requestJson client
     Req
       { reqMethod = "GET"
@@ -3609,6 +3899,14 @@ swarmUpdate client body params =
       , reqBody = Just (jsonBody body)
       }
 
+-- | The query and header parameters of \'systemAuth\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SystemAuthParams = SystemAuthParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SystemAuthParams', which has no fields yet.
+mkSystemAuthParams :: SystemAuthParams
+mkSystemAuthParams = SystemAuthParams
+
 -- | Check auth configuration
 --
 -- Validate credentials for a registry and, if available, get an identity
@@ -3618,16 +3916,17 @@ swarmUpdate client body params =
 systemAuth ::
   Client ->
   -- | Authentication to check
-  Maybe AuthConfig ->
+  AuthConfig ->
+  SystemAuthParams ->
   IO (Maybe SystemAuthResponse)
-systemAuth client body =
+systemAuth client body _params =
   requestMaybeJson client
     Req
       { reqMethod = "POST"
       , reqPath = ["auth"]
       , reqQuery = []
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
 
 -- | The query and header parameters of \'systemDataUsage\'.
@@ -3748,13 +4047,22 @@ systemEvents client params k =
       }
     k
 
+-- | The query and header parameters of \'systemInfo\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SystemInfoParams = SystemInfoParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SystemInfoParams', which has no fields yet.
+mkSystemInfoParams :: SystemInfoParams
+mkSystemInfoParams = SystemInfoParams
+
 -- | Get system information
 --
 -- @GET \/info@
 systemInfo ::
   Client ->
+  SystemInfoParams ->
   IO SystemInfo
-systemInfo client =
+systemInfo client _params =
   requestJson client
     Req
       { reqMethod = "GET"
@@ -3764,6 +4072,14 @@ systemInfo client =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'systemPing\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SystemPingParams = SystemPingParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SystemPingParams', which has no fields yet.
+mkSystemPingParams :: SystemPingParams
+mkSystemPingParams = SystemPingParams
+
 -- | Ping
 --
 -- This is a dummy endpoint you can use to test if the server is accessible.
@@ -3771,9 +4087,10 @@ systemInfo client =
 -- @GET \/_ping@
 systemPing ::
   Client ->
+  SystemPingParams ->
   -- | The answer, and its headers.
   IO (Text, Headers)
-systemPing client =
+systemPing client _params =
   requestTextHeaders client
     Req
       { reqMethod = "GET"
@@ -3783,6 +4100,14 @@ systemPing client =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'systemPingHead\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SystemPingHeadParams = SystemPingHeadParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SystemPingHeadParams', which has no fields yet.
+mkSystemPingHeadParams :: SystemPingHeadParams
+mkSystemPingHeadParams = SystemPingHeadParams
+
 -- | Ping
 --
 -- This is a dummy endpoint you can use to test if the server is accessible.
@@ -3790,9 +4115,10 @@ systemPing client =
 -- @HEAD \/_ping@
 systemPingHead ::
   Client ->
+  SystemPingHeadParams ->
   -- | The answer, and its headers.
   IO (Text, Headers)
-systemPingHead client =
+systemPingHead client _params =
   requestTextHeaders client
     Req
       { reqMethod = "HEAD"
@@ -3802,6 +4128,14 @@ systemPingHead client =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'systemVersion\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data SystemVersionParams = SystemVersionParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'SystemVersionParams', which has no fields yet.
+mkSystemVersionParams :: SystemVersionParams
+mkSystemVersionParams = SystemVersionParams
+
 -- | Get version
 --
 -- Returns the version of Docker that is running and various information about the system that Docker is running on.
@@ -3809,8 +4143,9 @@ systemPingHead client =
 -- @GET \/version@
 systemVersion ::
   Client ->
+  SystemVersionParams ->
   IO SystemVersion
-systemVersion client =
+systemVersion client _params =
   requestJson client
     Req
       { reqMethod = "GET"
@@ -3820,19 +4155,28 @@ systemVersion client =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'taskInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data TaskInspectParams = TaskInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'TaskInspectParams', which has no fields yet.
+mkTaskInspectParams :: TaskInspectParams
+mkTaskInspectParams = TaskInspectParams
+
 -- | Inspect a task
 --
 -- @GET \/tasks\/{id}@
 taskInspect ::
   Client ->
   -- | id: ID of the task
-  Text ->
+  TaskId ->
+  TaskInspectParams ->
   IO Task
-taskInspect client p1 =
+taskInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["tasks", p1]
+      , reqPath = ["tasks", taskIdToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -3927,7 +4271,7 @@ mkTaskLogsParams =
 taskLogs ::
   Client ->
   -- | id: ID of the task
-  Text ->
+  TaskId ->
   TaskLogsParams ->
   -- | Given the status and headers of the answer, and its body to read.
   (StreamResponse -> IO a) ->
@@ -3936,7 +4280,7 @@ taskLogs client p1 params k =
   requestStream client
     Req
       { reqMethod = "GET"
-      , reqPath = ["tasks", p1, "logs"]
+      , reqPath = ["tasks", taskIdToText p1, "logs"]
       , reqQuery =
           concat
             [ maybe [] (queryParam "details") (taskLogsParamsDetails params)
@@ -3952,6 +4296,14 @@ taskLogs client p1 params k =
       }
     k
 
+-- | The query and header parameters of \'volumeCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data VolumeCreateParams = VolumeCreateParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'VolumeCreateParams', which has no fields yet.
+mkVolumeCreateParams :: VolumeCreateParams
+mkVolumeCreateParams = VolumeCreateParams
+
 -- | Create a volume
 --
 -- @POST \/volumes\/create@
@@ -3959,8 +4311,9 @@ volumeCreate ::
   Client ->
   -- | Volume configuration
   VolumeCreateOptions ->
+  VolumeCreateParams ->
   IO Volume
-volumeCreate client body =
+volumeCreate client body _params =
   requestJson client
     Req
       { reqMethod = "POST"
@@ -3992,14 +4345,14 @@ mkVolumeDeleteParams =
 volumeDelete ::
   Client ->
   -- | name: Volume name or ID
-  Text ->
+  VolumeName ->
   VolumeDeleteParams ->
   IO ()
 volumeDelete client p1 params =
   requestUnit client
     Req
       { reqMethod = "DELETE"
-      , reqPath = ["volumes", p1]
+      , reqPath = ["volumes", volumeNameToText p1]
       , reqQuery =
           concat
             [ maybe [] (queryParam "force") (volumeDeleteParamsForce params)
@@ -4008,19 +4361,28 @@ volumeDelete client p1 params =
       , reqBody = Nothing
       }
 
+-- | The query and header parameters of \'volumeInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
+data VolumeInspectParams = VolumeInspectParams
+  deriving (Eq, Show, Generic)
+
+-- | The 'VolumeInspectParams', which has no fields yet.
+mkVolumeInspectParams :: VolumeInspectParams
+mkVolumeInspectParams = VolumeInspectParams
+
 -- | Inspect a volume
 --
 -- @GET \/volumes\/{name}@
 volumeInspect ::
   Client ->
   -- | name: Volume name or ID
-  Text ->
+  VolumeName ->
+  VolumeInspectParams ->
   IO Volume
-volumeInspect client p1 =
+volumeInspect client p1 _params =
   requestJson client
     Req
       { reqMethod = "GET"
-      , reqPath = ["volumes", p1]
+      , reqPath = ["volumes", volumeNameToText p1]
       , reqQuery = []
       , reqHeaders = []
       , reqBody = Nothing
@@ -4130,22 +4492,22 @@ mkVolumeUpdateParams x1 =
 volumeUpdate ::
   Client ->
   -- | name: The name or ID of the volume
-  Text ->
+  VolumeName ->
   -- | The spec of the volume to update. Currently, only Availability may
   -- change. All other fields must remain unchanged.
-  Maybe VolumeUpdateRequest ->
+  VolumeUpdateRequest ->
   VolumeUpdateParams ->
   IO ()
 volumeUpdate client p1 body params =
   requestUnit client
     Req
       { reqMethod = "PUT"
-      , reqPath = ["volumes", p1]
+      , reqPath = ["volumes", volumeNameToText p1]
       , reqQuery =
           concat
             [ queryParam "version" (volumeUpdateParamsVersion params)
             ]
       , reqHeaders = []
-      , reqBody = jsonBody <$> body
+      , reqBody = Just (jsonBody body)
       }
 

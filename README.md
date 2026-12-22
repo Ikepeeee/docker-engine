@@ -57,13 +57,32 @@ importing it qualified, as `D`, reads well.
 
 - An operation is a function named after its operation id (`containerCreate`
   for `ContainerCreate`). Its path parameters come first, then its body, then
-  a record of its query and header parameters.
+  a record of its query and header parameters. Every operation takes that
+  record, as `mkNetworkDeleteParams`, even one that has no fields yet, so
+  that a parameter a later API adds is no breaking change.
+- An id is typed by what it names: `ContainerId`, `ImageRef` (a name or an
+  id), `NetworkId`, `VolumeName`, `ExecId`, and the swarm's. A string
+  literal is one, as `containerInspect c "web" ...`, and the answers that
+  carry one give it typed, as `containerCreateResponseId`. `...ToText`
+  gives its text. The `Id` of an `IdResponse`, which several operations
+  answer, is text: wrap it, as `ExecId (idResponseId r)`.
 - A record's fields are prefixed with its name. A field the definition does
   not require is a `Maybe`, and `mk...` gives a record with only its required
-  fields set, to fill in with record update syntax.
+  fields set, to fill in with record update syntax. Fields the daemon always
+  sends are not `Maybe`, though the definition leaves them optional:
+  `containerInspectResponseState`, `containerSummaryId`, `networkName` and
+  the like. Terse query parameters have readable fields:
+  `imageBuildParamsTag` (`t`), `containerStopParamsTimeout` (`t`),
+  `containerDeleteParamsRemoveVolumes` (`v`).
+- A JSON body is always given, as a record built with `mk...`. A body of
+  bytes is too, but for `imageCreate`, which takes one only to import an
+  image (`Nothing` to pull).
 - A string enum has an `...Other Text` constructor for values a newer daemon
   sends, and `...ToText` and `...FromText` conversions. `==` compares the
   values' text, so `RestartPolicyNameOther "always" == RestartPolicyNameAlways`.
+  Values the definition leaves as strings are enums where they have a fixed
+  set: `containerSummaryState` is a `ContainerStateStatus`, and
+  `containerWaitParamsCondition` a `ContainerWaitCondition`.
 - Every failure is a `DockerError` that names its request: an answer
   outside 2xx (and 304) with the daemon's message (`DockerStatusError`), an
   answer that does not decode, a connection that fails, or a client set up
@@ -101,11 +120,12 @@ the names one looks for:
 | pull an image | `imageCreate` with `imageCreateParamsFromImage`, and `eachProgress` |
 | build an image | `imageBuild` with a tar `Body`, and `eachProgress`; the image id is in the `BuildInfo` whose `buildInfoAux` is set |
 | push an image | `imagePush` |
-| run a command in a container | `containerExec` (creates the exec), `execStart`, then `execInspect` for its exit code |
+| run a command in a container | `containerExec` (creates the exec; its id is `ExecId (idResponseId r)`), `execStart` with `readStdoutStderr`, then `execInspect` for its exit code |
 | follow logs or events | `containerLogs` with `containerLogsParamsFollow`, `systemEvents`, with `eachFrame` or `eachJsonLine` |
 | copy files in or out | `putContainerArchive`, `containerArchive` (tar archives), `containerArchiveInfo` (a path's stat) |
 | list by label | `containerList` and the like, with `...ParamsFilters = Just (Map.fromList [("label", ["k=v"])])` |
 | networks and volumes | `networkCreate`, `networkConnect`, `networkDelete`; `volumeCreate`, `volumeDelete` |
+| wait for a container to stop | `containerWait` with `containerWaitParamsCondition = Just ContainerWaitConditionNotRunning` |
 | clean up what may be gone | `ignoreNotFound (containerDelete c cid ...)`; `orNotFound` to inspect |
 
 ### Streams

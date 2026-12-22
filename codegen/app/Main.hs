@@ -13,6 +13,7 @@ import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
 import qualified Data.Yaml as Y
 import Operations
+import Overlay (applyOverlay)
 import Schema
 import System.Environment (getArgs)
 import System.Exit (die)
@@ -23,10 +24,13 @@ main =
   getArgs >>= \case
     [specPath, outDir] -> do
       spec <- either (die . Y.prettyPrintParseException) pure =<< Y.decodeFileEither specPath
-      let version = "v" <> fromMaybe "" (field "info" spec >>= text "version")
+      let specDecls = typeDecls spec
+          version = "v" <> fromMaybe "" (field "info" spec >>= text "version")
           source = T.pack specPath
-          decls = typeDecls spec
-          ops = operations spec decls
+          -- Operations name their types by the spec's declarations; the
+          -- overlay changes only what those declare.
+          ops = operations spec specDecls
+      decls <- applyOverlay specDecls
       checkNames decls (concatMap operationNames ops)
       TIO.writeFile (outDir </> "Types.hs") (renderTypesModule version source decls)
       TIO.writeFile (outDir </> "Operations.hs") (renderOperationsModule version source ops)

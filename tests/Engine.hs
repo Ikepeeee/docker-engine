@@ -28,14 +28,14 @@ engineTests getClient =
     "Docker.Engine against the daemon"
     [ testCase "ping" $ do
         c <- getClient
-        (body, headers) <- systemPing c
+        (body, headers) <- systemPing c mkSystemPingParams
         body @?= "OK"
         assertBool ("an Api-Version header in " ++ show headers) (lookup "Api-Version" headers /= Nothing)
     , testCase "version and info" $ do
         c <- getClient
-        v <- systemVersion c
+        v <- systemVersion c mkSystemVersionParams
         assertBool "an API version" (systemVersionApiVersion v /= Nothing)
-        _ <- systemInfo c
+        _ <- systemInfo c mkSystemInfoParams
         pure ()
     , testCase "list and inspect" $ do
         c <- getClient
@@ -43,12 +43,12 @@ engineTests getClient =
         images <- imageList c mkImageListParams
         assertBool "the test image is listed" (any (elem "docker-hs/test:latest" . imageSummaryRepoTags) images)
         -- An image name with a slash is one path segment, escaped.
-        image <- imageInspect c "docker-hs/test:latest"
+        image <- imageInspect c "docker-hs/test:latest" mkImageInspectParams
         assertBool "its tag" (maybe False (elem "docker-hs/test:latest") (imageInspectRepoTags image))
-        _ <- imageHistory c "docker-hs/test:latest"
+        _ <- imageHistory c "docker-hs/test:latest" mkImageHistoryParams
         _ <- networkList c mkNetworkListParams
         bridge <- networkInspect c "bridge" mkNetworkInspectParams
-        networkName bridge @?= Just "bridge"
+        networkName bridge @?= "bridge"
         _ <- volumeList c mkVolumeListParams
         _ <- systemDataUsage c mkSystemDataUsageParams
         pure ()
@@ -75,7 +75,7 @@ engineTests getClient =
           split @?= ("123\n", "")
           info <- containerInspect c cid mkContainerInspectParams
           let config = containerInspectResponseConfig info
-          (config >>= containerConfigLabels >>= Map.lookup "test") @?= Just "docker-engine"
+          (containerConfigLabels config >>= Map.lookup "test") @?= Just "docker-engine"
     , testCase "the callback's own exception passes through" $ do
         c <- getClient
         withContainer c $ \cid -> do
@@ -91,7 +91,7 @@ engineTests getClient =
         c <- getClient
         withContainerRunning c ["sleep", "30"] $ \cid -> do
           -- The daemon answers null, not [].
-          containerChanges c cid >>= (@?= [])
+          containerChanges c cid mkContainerChangesParams >>= (@?= [])
     , testCase "the stat of a path in a container is in a header" $ do
         c <- getClient
         withContainer c $ \cid -> do
@@ -104,15 +104,17 @@ engineTests getClient =
             { containerListParamsAll = Just True
             , containerListParamsFilters = Just (Map.fromList [("label", ["test=docker-engine"])])
             }
-          map containerSummaryId found @?= [Just cid]
+          map containerSummaryId found @?= [cid]
     , testCase "create and remove a network" $ do
         c <- getClient
         created <- networkCreate c (mkNetworkCreateRequest "docker-engine-test")
           { networkCreateRequestLabels = Just (Map.fromList [("test", "docker-engine")]) }
-        nid <- maybe (assertFailure "no network id") pure (networkCreateResponseId created)
+          mkNetworkCreateParams
+        let nid = networkCreateResponseId created
         network <- networkInspect c nid mkNetworkInspectParams
+        networkId network @?= nid
         networkLabels network @?= Just (Map.fromList [("test", "docker-engine")])
-        networkDelete c nid
+        networkDelete c nid mkNetworkDeleteParams
     , testCase "pull an image, reading its progress" $ do
         c <- getClient
         messages <- imageCreate c Nothing mkImageCreateParams
@@ -137,9 +139,9 @@ engineTests getClient =
             tag = "docker-engine-test/build:latest"
         context <- either (assertFailure . show) pure (Tar.toTarPath False "Dockerfile")
         let archive = Tar.write [Tar.fileEntry context dockerfile]
-        messages <- imageBuild c (Just (bodyBytes archive)) mkImageBuildParams
-          { imageBuildParamsT = Just tag
-          , imageBuildParamsBuildargs = Just (Map.fromList [("GREETING", "hello")])
+        messages <- imageBuild c (bodyBytes archive) mkImageBuildParams
+          { imageBuildParamsTag = Just tag
+          , imageBuildParamsBuildArgs = Just (Map.fromList [("GREETING", "hello")])
           , imageBuildParamsLabels = Just (Map.fromList [("test", "docker-engine")])
           , imageBuildParamsRm = Just True
           }
@@ -147,11 +149,11 @@ engineTests getClient =
         mapMaybe progressError (messages :: [BuildInfo]) @?= []
         -- The built image's id is in the aux message.
         assertBool "an image id" (not (null (mapMaybe (\m -> buildInfoAux m >>= imageIDID) messages)))
-        image <- imageInspect c tag
+        image <- imageInspect c (ImageRef tag) mkImageInspectParams
         let labels = imageInspectConfig image >>= imageConfigLabels
         (labels >>= Map.lookup "greeting") @?= Just "hello"
         (labels >>= Map.lookup "test") @?= Just "docker-engine"
-        _ <- imageDelete c tag mkImageDeleteParams
+        _ <- imageDelete c (ImageRef tag) mkImageDeleteParams
         pure ()
     , testCase "a failed pull reports its error in the stream" $ do
         c <- getClient
@@ -176,6 +178,26 @@ engineTests getClient =
           case Tar.foldEntries (:) [] (const []) (Tar.read (BL.fromStrict out)) of
             [entry] | Tar.NormalFile content _ <- Tar.entryContent entry -> content @?= "hello\n"
             other -> assertFailure ("entries: " ++ show (length other))
+    , testCase "typed ids, enums and fields the daemon always sends" $ do
+        c <- getClient
+        withContainerRunning c ["sleep", "30"] $ \cid -> do
+          info <- containerInspect c cid mkContainerInspectParams
+          containerInspectResponseId info @?= cid
+          containerStateStatus (containerInspectResponseState info) @?= ContainerStateStatusRunning
+          containerStateRunning (containerInspectResponseState info) @?= True
+          [summary] <- containerList c mkContainerListParams {containerListParamsFilters = Just (Map.fromList [("id", [containerIdToText cid])])}
+          containerSummaryState summary @?= ContainerStateStatusRunning
+          created <- containerExec c cid mkExecConfig {execConfigCmd = Just ["sh", "-c", "echo out; echo err >&2; exit 3"], execConfigAttachStdout = Just True, execConfigAttachStderr = Just True} mkContainerExecParams
+          let eid = ExecId (idResponseId created)
+          (out, err) <- execStart c eid mkExecStartConfig mkExecStartParams (readStdoutStderr False)
+          (out, err) @?= ("out\n", "err\n")
+          exec <- execInspect c eid mkExecInspectParams
+          execInspectResponseID exec @?= eid
+          execInspectResponseContainerID exec @?= cid
+          execInspectResponseExitCode exec @?= Just 3
+          containerKill c cid mkContainerKillParams
+          waited <- containerWait c cid mkContainerWaitParams {containerWaitParamsCondition = Just ContainerWaitConditionNotRunning}
+          assertBool "killed" (containerWaitResponseStatusCode waited /= 0)
     , testCase "a missing container is Nothing with orNotFound" $ do
         c <- getClient
         orNotFound (containerInspect c "docker-engine-no-such-container" mkContainerInspectParams) >>= (@?= Nothing) . fmap (const ())
@@ -184,17 +206,17 @@ engineTests getClient =
 
 -- | Create a container of the test image, which echoes $TEST, labelled,
 -- and remove it afterwards.
-withContainer :: Client -> (T.Text -> IO a) -> IO a
+withContainer :: Client -> (ContainerId -> IO a) -> IO a
 withContainer c = withContainerOf c Nothing
 
 -- | Create a container of the test image running a command, start it, and
 -- remove it afterwards.
-withContainerRunning :: Client -> [T.Text] -> (T.Text -> IO a) -> IO a
+withContainerRunning :: Client -> [T.Text] -> (ContainerId -> IO a) -> IO a
 withContainerRunning c cmd k = withContainerOf c (Just cmd) $ \cid -> do
   containerStart c cid mkContainerStartParams
   k cid
 
-withContainerOf :: Client -> Maybe [T.Text] -> (T.Text -> IO a) -> IO a
+withContainerOf :: Client -> Maybe [T.Text] -> (ContainerId -> IO a) -> IO a
 withContainerOf c cmd = bracket create remove
   where
     create = containerCreateResponseId <$> containerCreate c

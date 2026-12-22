@@ -4,8 +4,10 @@
 -- | The operations of the Docker Engine API's Swagger 2.0 definition, and
 -- the module "Docker.Engine.Operations" that makes each one a function.
 --
--- An operation's path parameters are its first arguments, then its body,
--- then a record of its query and header parameters, if it has any. What
+-- An operation's path parameters are its first arguments, typed by the
+-- kind of id they are, then its body, then a record of its query and
+-- header parameters, which every operation has so that one the API adds
+-- later is no breaking change. What
 -- it returns follows from its response: the decoded body, '()' for none,
 -- the text of a plain-text answer, or, for a stream, the result of a
 -- callback given the body to read.
@@ -28,6 +30,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Vector as V
+import Overlay
 import Schema
 
 data Op = Op
@@ -37,7 +40,9 @@ data Op = Op
     opDoc :: Maybe Text,
     -- | The path, a literal or the index of a path argument per segment.
     opSegments :: [Either Text Int],
-    opPathArgs :: [(Text, Maybe Text)],
+    -- | The path parameters: name, documentation, and the id type of the
+    -- resource, or Nothing for text.
+    opPathArgs :: [(Text, Maybe Text, Maybe Text)],
     opBody :: Maybe Body,
     -- | The query and header parameters.
     opParams :: [Param],
@@ -162,25 +167,25 @@ operations spec decls = mapMaybe op (specOperations spec)
           [ maybe (Left seg) Right (lookup seg [("{" <> n <> "}", i) | (i, n) <- zip [1 ..] pathNames])
             | seg <- templ
           ]
-        pathArgs = [(n, lookup n pathParams >>= description) | n <- pathNames]
+        pathArgs = [(n, lookup n pathParams >>= description, pathIdType path) | n <- pathNames]
         body = case [p | p <- ps, text "in" p == Just "body"] of
           (p : _) ->
             let s = fromMaybe (Object mempty) (field "schema" p)
                 isBytes = text "type" s == Just "string"
              in Just
                   Body
-                    { bodyRequired = bool "required" p,
+                    { bodyRequired = bool "required" p || requiredBody oid isBytes,
                       bodyDoc = description p,
                       bodyTy = if isBytes then Nothing else Just (tyOf (fromMaybe (oid <> "Request") (text "title" s)) s)
                     }
           [] -> Nothing
         prefix = lowerFirst (oid <> "Params")
         params =
-          [ Param loc enc (Field name (prefix <> pascal name) (if bool "required" p then ty else TMaybe ty) (description p))
+          [ Param loc enc (Field name (prefix <> fromMaybe (pascal name) (paramSuffix oid name)) (if bool "required" p then ty else TMaybe ty) (description p))
             | p <- ps,
               Just loc <- [location p],
               Just name <- [text "name" p],
-              let (ty, enc) = paramTy loc name p
+              let (ty, enc) = maybe (paramTy loc name p) (\e -> (TRef e, "enumParam " <> enumToText e)) (paramEnum oid name)
           ]
         produces = case strings "produces" o of
           [] -> globalProduces
@@ -226,10 +231,7 @@ strings k v = case field k v of
 -- of the types.
 operationNames :: Op -> [Text]
 operationNames o =
-  funName o
-    : if null (opParams o)
-      then []
-      else paramsName o : ("mk" <> paramsName o) : map (fieldName . paramField) (opParams o)
+  funName o : paramsName o : ("mk" <> paramsName o) : map (fieldName . paramField) (opParams o)
 
 funName :: Op -> Text
 funName = lowerFirst . opId
@@ -244,11 +246,11 @@ renderOp o =
   paramsDecl
     <> (if isJust (opDoc o) then haddock "" (opDoc o) <> ["--", "-- " <> route] else ["-- | " <> route])
     <> [funName o <> " ::", "  Client ->"]
-    <> concat [haddock "  " (Just (n <> ": " <> fromMaybe "" d)) <> ["  Text ->"] | (n, d) <- opPathArgs o]
+    <> concat [haddock "  " (Just (n <> ": " <> fromMaybe "" d)) <> ["  " <> fromMaybe "Text" t <> " ->"] | (n, d, t) <- opPathArgs o]
     <> maybe [] bodyArg (opBody o)
-    <> (if hasParams then ["  " <> paramsName o <> " ->"] else [])
+    <> ["  " <> paramsName o <> " ->"]
     <> resultTy
-    <> [T.unwords ([funName o, "client"] <> pathVars <> ["body" | isJust (opBody o)] <> ["params" | hasParams] <> ["k" | streams]) <> " ="]
+    <> [T.unwords ([funName o, "client"] <> pathVars <> ["body" | isJust (opBody o)] <> [if hasParams then "params" else "_params"] <> ["k" | streams]) <> " ="]
     <> ["  " <> runner <> " client"]
     <> [ "    Req",
          "      { reqMethod = " <> quote (opMethod o),
@@ -274,14 +276,15 @@ renderOp o =
       RStream -> True
       _ -> False
     pathVars = ["p" <> T.pack (show i) | i <- [1 .. length (opPathArgs o)]]
-    segment = either quote (\i -> "p" <> T.pack (show i))
-    paramsDecl
-      | hasParams =
-          renderRecord
-            (paramsName o)
-            (Just ("The query and header parameters of '" <> funName o <> "'."))
-            (map paramField (opParams o))
-      | otherwise = []
+    segment = either quote pathVar
+    pathVar i = case [t | (j, (_, _, Just t)) <- zip [1 :: Int ..] (opPathArgs o), j == i] of
+      (t : _) -> enumToText t <> " p" <> T.pack (show i)
+      [] -> "p" <> T.pack (show i)
+    paramsDecl =
+      renderRecord
+        (paramsName o)
+        (Just ("The query and header parameters of '" <> funName o <> "'." <> if hasParams then "" else " It has none in this version of the API: it is here so that one added later is no breaking change."))
+        (map paramField (opParams o))
     bodyArg b =
       haddock "  " (bodyDoc b)
         <> ["  " <> (if bodyRequired b then id else ("Maybe " <>) . paren) (maybe "Body" renderTy (bodyTy b)) <> " ->"]
@@ -311,9 +314,11 @@ renderOperationsModule version source ops =
            "{-# LANGUAGE StrictData #-}",
            "",
            "-- | Every operation of the Docker Engine API " <> version <> " as a function,",
-           "-- named after its operation id. Its path parameters come first, then",
-           "-- its body, then a record of its query and header parameters, built from",
-           "-- @mk...Params@ with record update syntax. An answer outside 2xx (and",
+           "-- named after its operation id. Its path parameters come first, typed",
+           "-- by the kind of id they are, then its body, then a record of its query",
+           "-- and header parameters, built from @mk...Params@ with record update",
+           "-- syntax. Every operation takes that record, even one with no fields, so",
+           "-- that a parameter a later API adds is no breaking change. An answer outside 2xx (and",
            "-- 304) is thrown as a 'DockerError'. A list the daemon answers as null",
            "-- is empty. An operation that streams its answer hands it to a",
            "-- callback; \"Docker.Engine.Stream\" reads it. The hijacked operations",

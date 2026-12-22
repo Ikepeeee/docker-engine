@@ -60,6 +60,8 @@ data Decl
   = Record (Maybe Text) [Field]
   | Enum (Maybe Text) [(Text, Text)]
   | Synonym (Maybe Text) Ty
+  | -- | A newtype of 'Text', as an id.
+    Newtype (Maybe Text)
 
 -- | The declarations made so far, by name.
 type Gen = State (Map.Map Text Decl)
@@ -117,6 +119,7 @@ declare name d =
 sameShape :: Decl -> Decl -> Bool
 sameShape (Enum _ a) (Enum _ b) = Set.fromList a == Set.fromList b
 sameShape (Synonym _ a) (Synonym _ b) = a == b
+sameShape (Newtype _) (Newtype _) = True
 sameShape (Record _ a) (Record _ b) = map shape a == map shape b
   where
     shape f = (fieldKey f, fieldName f, fieldTy f)
@@ -254,6 +257,7 @@ typeDecls spec = flip execState Map.empty $ do
       Record _ fs -> Record doc fs
       Enum _ cs -> Enum doc cs
       Synonym _ t -> Synonym doc t
+      Newtype _ -> Newtype doc
     defs = definitions spec
     operations = specOperations spec
     -- A definition always gets its own name, whatever its schema is.
@@ -317,6 +321,7 @@ checkNames decls others = do
               Record _ fs -> n : ("mk" <> n) : map fieldName fs
               Enum _ cs -> (n <> "Other") : enumToText n : enumFromText n : map fst cs
               Synonym _ _ -> []
+              Newtype _ -> [n, enumToText n]
             | (n, d) <- Map.toList decls
           ]
       dups = Map.keys (Map.filter (> (1 :: Int)) (Map.fromListWith (+) [(x, 1) | x <- names]))
@@ -330,6 +335,7 @@ checkNames decls others = do
       Record _ fs -> concatMap (refsOf . fieldTy) fs
       Enum _ _ -> []
       Synonym _ t -> refsOf t
+      Newtype _ -> []
     refsOf = \case
       TRef r -> [r]
       TList t -> refsOf t
@@ -373,6 +379,24 @@ haddock indent (Just d) = case T.lines (escape d) of
 renderDecl :: Text -> Decl -> [Text]
 renderDecl name = \case
   Synonym doc t -> haddock "" doc <> ["type " <> name <> " = " <> renderTy t]
+  Newtype doc ->
+    haddock "" doc
+      <> [ "newtype " <> name <> " = " <> name <> " Text",
+           "  deriving (Eq, Ord, Show, Generic)",
+           "",
+           "-- | The id as the API writes it.",
+           enumToText name <> " :: " <> name <> " -> Text",
+           enumToText name <> " (" <> name <> " t) = t",
+           "",
+           "instance IsString " <> name <> " where",
+           "  fromString = " <> name <> " . T.pack",
+           "",
+           "instance FromJSON " <> name <> " where",
+           "  parseJSON = withText " <> quote name <> " (pure . " <> name <> ")",
+           "",
+           "instance ToJSON " <> name <> " where",
+           "  toJSON = String . " <> enumToText name
+         ]
   Enum doc cs ->
     haddock "" doc
       <> ["data " <> name]
@@ -418,6 +442,10 @@ renderDecl name = \case
 
 -- | A record's declaration and its @mk@ function, without instances.
 renderRecord :: Text -> Maybe Text -> [Field] -> [Text]
+renderRecord name doc [] =
+  haddock "" doc
+    <> ["data " <> name <> " = " <> name, "  deriving (Eq, Show, Generic)", ""]
+    <> ["-- | The '" <> name <> "', which has no fields yet.", "mk" <> name <> " :: " <> name, "mk" <> name <> " = " <> name, ""]
 renderRecord name doc fs =
   haddock "" doc
     <> ["data " <> name <> " = " <> name]
@@ -482,7 +510,9 @@ renderTypesModule version source decls =
            "-- definition gives them. A field the definition does not require is a",
            "-- 'Maybe', and a required list or map that the daemon sends as null is",
            "-- read as empty. A string enum has a constructor for values it does not",
-           "-- list, and conversions to and from its text. Fields are strict.",
+           "-- list, and conversions to and from its text. Each kind of id has a",
+           "-- newtype, as 'ContainerId', built from a string literal or its",
+           "-- constructor. Fields are strict.",
            "module Docker.Engine.Types where",
            "",
            "import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))"
@@ -490,7 +520,9 @@ renderTypesModule version source decls =
       <> importsOf "Data.Int" ["Int32", "Int64"] used
       <> ["import Data.Map.Strict (Map)" | "Map" `elem` used]
       <> [ "import Data.Maybe (catMaybes)",
-           "import Data.Text (Text)"
+           "import Data.String (IsString (..))",
+           "import Data.Text (Text)",
+           "import qualified Data.Text as T"
          ]
       <> importsOf "Data.Word" ["Word8", "Word16", "Word32", "Word64"] used
       <> [ "import GHC.Generics (Generic)",
