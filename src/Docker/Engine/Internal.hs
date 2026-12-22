@@ -128,7 +128,7 @@ jsonBody a = ("application/json", Body (RequestBodyLBS (JSON.encode a)))
 rawBody :: Body -> (ByteString, Body)
 rawBody b = ("application/x-tar", b)
 
--- | The HTTP request of a 'Req', to the client's daemon.
+-- | The HTTP request of a t'Req', to the client's daemon.
 buildRequest :: Client -> Req -> Request
 buildRequest client r =
   (coreRequest client)

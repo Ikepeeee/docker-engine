@@ -13,7 +13,7 @@
 -- 'Maybe', and a required list or map that the daemon sends as null is
 -- read as empty. A string enum has a constructor for values it does not
 -- list, and conversions to and from its text. Each kind of id has a
--- newtype, as 'ContainerId', built from a string literal or its
+-- newtype, as t'ContainerId', built from a string literal or its
 -- constructor. Fields are strict.
 module Docker.Engine.Types where
 
@@ -44,7 +44,7 @@ instance NFData Address where
     rnf (addressAddr x)
     `seq` rnf (addressPrefixLen x)
 
--- | A 'Address' with every field 'Nothing'.
+-- | A t'Address' with every field 'Nothing'.
 mkAddress :: Address
 mkAddress =
   Address
@@ -72,6 +72,7 @@ instance ToJSON Address where
         , maybe mempty ("PrefixLen" .=) (addressPrefixLen x)
         ]
 
+-- | The API's @AuthConfig@ definition.
 data AuthConfig = AuthConfig
   { -- | Email is an optional value associated with the username.
     --
@@ -90,7 +91,7 @@ instance NFData AuthConfig where
     `seq` rnf (authConfigServeraddress x)
     `seq` rnf (authConfigUsername x)
 
--- | A 'AuthConfig' with every field 'Nothing'.
+-- | A t'AuthConfig' with every field 'Nothing'.
 mkAuthConfig :: AuthConfig
 mkAuthConfig =
   AuthConfig
@@ -165,7 +166,7 @@ instance NFData BuildCache where
     `seq` rnf (buildCacheType x)
     `seq` rnf (buildCacheUsageCount x)
 
--- | A 'BuildCache' with every field 'Nothing'.
+-- | A t'BuildCache' with every field 'Nothing'.
 mkBuildCache :: BuildCache
 mkBuildCache =
   BuildCache
@@ -282,6 +283,7 @@ instance ToJSON BuildCacheType where
   toJSON = String . buildCacheTypeToText
   toEncoding = toEncoding . buildCacheTypeToText
 
+-- | The API's @BuildInfo@ definition.
 data BuildInfo = BuildInfo
   { buildInfoAux :: Maybe ImageID
   , buildInfoError :: Maybe Text
@@ -305,7 +307,7 @@ instance NFData BuildInfo where
     `seq` rnf (buildInfoStatus x)
     `seq` rnf (buildInfoStream x)
 
--- | A 'BuildInfo' with every field 'Nothing'.
+-- | A t'BuildInfo' with every field 'Nothing'.
 mkBuildInfo :: BuildInfo
 mkBuildInfo =
   BuildInfo
@@ -357,6 +359,7 @@ instance ToJSON BuildInfo where
         , maybe mempty ("stream" .=) (buildInfoStream x)
         ]
 
+-- | An answer of the @BuildPrune@ operation.
 data BuildPruneResponse = BuildPruneResponse
   { buildPruneResponseCachesDeleted :: Maybe [Text]
   , -- | Disk space reclaimed in bytes
@@ -369,7 +372,7 @@ instance NFData BuildPruneResponse where
     rnf (buildPruneResponseCachesDeleted x)
     `seq` rnf (buildPruneResponseSpaceReclaimed x)
 
--- | A 'BuildPruneResponse' with every field 'Nothing'.
+-- | A t'BuildPruneResponse' with every field 'Nothing'.
 mkBuildPruneResponse :: BuildPruneResponse
 mkBuildPruneResponse =
   BuildPruneResponse
@@ -448,7 +451,7 @@ instance NFData ClusterInfo where
     `seq` rnf (clusterInfoUpdatedAt x)
     `seq` rnf (clusterInfoVersion x)
 
--- | A 'ClusterInfo' with every field 'Nothing'.
+-- | A t'ClusterInfo' with every field 'Nothing'.
 mkClusterInfo :: ClusterInfo
 mkClusterInfo =
   ClusterInfo
@@ -537,7 +540,7 @@ instance NFData ClusterVolume where
     `seq` rnf (clusterVolumeUpdatedAt x)
     `seq` rnf (clusterVolumeVersion x)
 
--- | A 'ClusterVolume' with every field 'Nothing'.
+-- | A t'ClusterVolume' with every field 'Nothing'.
 mkClusterVolume :: ClusterVolume
 mkClusterVolume =
   ClusterVolume
@@ -611,7 +614,7 @@ instance NFData ClusterVolumeInfo where
     `seq` rnf (clusterVolumeInfoVolumeContext x)
     `seq` rnf (clusterVolumeInfoVolumeID x)
 
--- | A 'ClusterVolumeInfo' with every field 'Nothing'.
+-- | A t'ClusterVolumeInfo' with every field 'Nothing'.
 mkClusterVolumeInfo :: ClusterVolumeInfo
 mkClusterVolumeInfo =
   ClusterVolumeInfo
@@ -647,6 +650,7 @@ instance ToJSON ClusterVolumeInfo where
         , maybe mempty ("VolumeID" .=) (clusterVolumeInfoVolumeID x)
         ]
 
+-- | An item of the @PublishStatus@ field of t'ClusterVolume'.
 data ClusterVolumePublishStatusItem = ClusterVolumePublishStatusItem
   { -- | The ID of the Swarm node the volume is published on.
     clusterVolumePublishStatusItemNodeID :: Maybe Text
@@ -668,7 +672,7 @@ instance NFData ClusterVolumePublishStatusItem where
     `seq` rnf (clusterVolumePublishStatusItemPublishContext x)
     `seq` rnf (clusterVolumePublishStatusItemState x)
 
--- | A 'ClusterVolumePublishStatusItem' with every field 'Nothing'.
+-- | A t'ClusterVolumePublishStatusItem' with every field 'Nothing'.
 mkClusterVolumePublishStatusItem :: ClusterVolumePublishStatusItem
 mkClusterVolumePublishStatusItem =
   ClusterVolumePublishStatusItem
@@ -774,7 +778,7 @@ instance NFData ClusterVolumeSpec where
     rnf (clusterVolumeSpecAccessMode x)
     `seq` rnf (clusterVolumeSpecGroup x)
 
--- | A 'ClusterVolumeSpec' with every field 'Nothing'.
+-- | A t'ClusterVolumeSpec' with every field 'Nothing'.
 mkClusterVolumeSpec :: ClusterVolumeSpec
 mkClusterVolumeSpec =
   ClusterVolumeSpec
@@ -865,7 +869,7 @@ instance NFData ClusterVolumeSpecAccessMode where
     `seq` rnf (clusterVolumeSpecAccessModeSecrets x)
     `seq` rnf (clusterVolumeSpecAccessModeSharing x)
 
--- | A 'ClusterVolumeSpecAccessMode' with every field 'Nothing'.
+-- | A t'ClusterVolumeSpecAccessMode' with every field 'Nothing'.
 mkClusterVolumeSpecAccessMode :: ClusterVolumeSpecAccessMode
 mkClusterVolumeSpecAccessMode =
   ClusterVolumeSpecAccessMode
@@ -931,7 +935,7 @@ instance NFData ClusterVolumeSpecAccessModeAccessibilityRequirements where
     rnf (clusterVolumeSpecAccessModeAccessibilityRequirementsPreferred x)
     `seq` rnf (clusterVolumeSpecAccessModeAccessibilityRequirementsRequisite x)
 
--- | A 'ClusterVolumeSpecAccessModeAccessibilityRequirements' with every field 'Nothing'.
+-- | A t'ClusterVolumeSpecAccessModeAccessibilityRequirements' with every field 'Nothing'.
 mkClusterVolumeSpecAccessModeAccessibilityRequirements :: ClusterVolumeSpecAccessModeAccessibilityRequirements
 mkClusterVolumeSpecAccessModeAccessibilityRequirements =
   ClusterVolumeSpecAccessModeAccessibilityRequirements
@@ -1027,7 +1031,7 @@ instance NFData ClusterVolumeSpecAccessModeCapacityRange where
     rnf (clusterVolumeSpecAccessModeCapacityRangeLimitBytes x)
     `seq` rnf (clusterVolumeSpecAccessModeCapacityRangeRequiredBytes x)
 
--- | A 'ClusterVolumeSpecAccessModeCapacityRange' with every field 'Nothing'.
+-- | A t'ClusterVolumeSpecAccessModeCapacityRange' with every field 'Nothing'.
 mkClusterVolumeSpecAccessModeCapacityRange :: ClusterVolumeSpecAccessModeCapacityRange
 mkClusterVolumeSpecAccessModeCapacityRange =
   ClusterVolumeSpecAccessModeCapacityRange
@@ -1121,7 +1125,7 @@ instance NFData ClusterVolumeSpecAccessModeSecretsItem where
     rnf (clusterVolumeSpecAccessModeSecretsItemKey x)
     `seq` rnf (clusterVolumeSpecAccessModeSecretsItemSecret x)
 
--- | A 'ClusterVolumeSpecAccessModeSecretsItem' with every field 'Nothing'.
+-- | A t'ClusterVolumeSpecAccessModeSecretsItem' with every field 'Nothing'.
 mkClusterVolumeSpecAccessModeSecretsItem :: ClusterVolumeSpecAccessModeSecretsItem
 mkClusterVolumeSpecAccessModeSecretsItem =
   ClusterVolumeSpecAccessModeSecretsItem
@@ -1221,7 +1225,7 @@ instance NFData Commit where
     rnf (commitExpected x)
     `seq` rnf (commitID x)
 
--- | A 'Commit' with every field 'Nothing'.
+-- | A t'Commit' with every field 'Nothing'.
 mkCommit :: Commit
 mkCommit =
   Commit
@@ -1249,6 +1253,7 @@ instance ToJSON Commit where
         , maybe mempty ("ID" .=) (commitID x)
         ]
 
+-- | The API's @Config@ definition.
 data Config = Config
   { configCreatedAt :: Maybe Text
   , configID :: Maybe ConfigId
@@ -1266,7 +1271,7 @@ instance NFData Config where
     `seq` rnf (configUpdatedAt x)
     `seq` rnf (configVersion x)
 
--- | A 'Config' with every field 'Nothing'.
+-- | A t'Config' with every field 'Nothing'.
 mkConfig :: Config
 mkConfig =
   Config
@@ -1344,7 +1349,7 @@ instance NFData ConfigReference where
   rnf x =
     rnf (configReferenceNetwork x)
 
--- | A 'ConfigReference' with every field 'Nothing'.
+-- | A t'ConfigReference' with every field 'Nothing'.
 mkConfigReference :: ConfigReference
 mkConfigReference =
   ConfigReference
@@ -1368,6 +1373,7 @@ instance ToJSON ConfigReference where
         [ maybe mempty ("Network" .=) (configReferenceNetwork x)
         ]
 
+-- | The API's @ConfigSpec@ definition.
 data ConfigSpec = ConfigSpec
   { -- | Data is the data to store as a config, formatted as a standard base64-encoded
     -- ([RFC 4648](https:\/\/tools.ietf.org\/html\/rfc4648\#section-4)) string.
@@ -1392,7 +1398,7 @@ instance NFData ConfigSpec where
     `seq` rnf (configSpecName x)
     `seq` rnf (configSpecTemplating x)
 
--- | A 'ConfigSpec' with every field 'Nothing'.
+-- | A t'ConfigSpec' with every field 'Nothing'.
 mkConfigSpec :: ConfigSpec
 mkConfigSpec =
   ConfigSpec
@@ -1530,7 +1536,7 @@ instance NFData ContainerConfig where
     `seq` rnf (containerConfigVolumes x)
     `seq` rnf (containerConfigWorkingDir x)
 
--- | A 'ContainerConfig' with every field 'Nothing'.
+-- | A t'ContainerConfig' with every field 'Nothing'.
 mkContainerConfig :: ContainerConfig
 mkContainerConfig =
   ContainerConfig
@@ -1650,6 +1656,7 @@ instance ToJSON ContainerConfig where
         , maybe mempty ("WorkingDir" .=) (containerConfigWorkingDir x)
         ]
 
+-- | The body of the @ContainerCreate@ operation.
 data ContainerCreateRequest = ContainerCreateRequest
   { -- | Command is already escaped (Windows only)
     containerCreateRequestArgsEscaped :: Maybe Bool
@@ -1748,7 +1755,7 @@ instance NFData ContainerCreateRequest where
     `seq` rnf (containerCreateRequestVolumes x)
     `seq` rnf (containerCreateRequestWorkingDir x)
 
--- | A 'ContainerCreateRequest' with every field 'Nothing'.
+-- | A t'ContainerCreateRequest' with every field 'Nothing'.
 mkContainerCreateRequest :: ContainerCreateRequest
 mkContainerCreateRequest =
   ContainerCreateRequest
@@ -1890,7 +1897,7 @@ instance NFData ContainerCreateResponse where
     rnf (containerCreateResponseId x)
     `seq` rnf (containerCreateResponseWarnings x)
 
--- | A 'ContainerCreateResponse' with the required fields given and the others 'Nothing'.
+-- | A t'ContainerCreateResponse' with the required fields given and the others 'Nothing'.
 mkContainerCreateResponse :: ContainerId -> [Text] -> ContainerCreateResponse
 mkContainerCreateResponse x1 x2 =
   ContainerCreateResponse
@@ -1942,6 +1949,7 @@ instance NFData ContainerId where
 instance Hashable ContainerId where
   hashWithSalt salt (ContainerId t) = hashWithSalt salt t
 
+-- | An answer of the @ContainerInspect@ operation.
 data ContainerInspectResponse = ContainerInspectResponse
   { containerInspectResponseAppArmorProfile :: Maybe Text
   , -- | The arguments to the command being run
@@ -2008,7 +2016,7 @@ instance NFData ContainerInspectResponse where
     `seq` rnf (containerInspectResponseSizeRw x)
     `seq` rnf (containerInspectResponseState x)
 
--- | A 'ContainerInspectResponse' with the required fields given and the others 'Nothing'.
+-- | A t'ContainerInspectResponse' with the required fields given and the others 'Nothing'.
 mkContainerInspectResponse :: ContainerConfig -> Text -> HostConfig -> ContainerId -> ImageRef -> Text -> NetworkSettings -> ContainerState -> ContainerInspectResponse
 mkContainerInspectResponse x1 x2 x3 x4 x5 x6 x7 x8 =
   ContainerInspectResponse
@@ -2128,6 +2136,7 @@ instance ToJSON ContainerInspectResponse where
         , "State" .= containerInspectResponseState x
         ]
 
+-- | An answer of the @ContainerPrune@ operation.
 data ContainerPruneResponse = ContainerPruneResponse
   { -- | Container IDs that were deleted
     containerPruneResponseContainersDeleted :: Maybe [Text]
@@ -2141,7 +2150,7 @@ instance NFData ContainerPruneResponse where
     rnf (containerPruneResponseContainersDeleted x)
     `seq` rnf (containerPruneResponseSpaceReclaimed x)
 
--- | A 'ContainerPruneResponse' with every field 'Nothing'.
+-- | A t'ContainerPruneResponse' with every field 'Nothing'.
 mkContainerPruneResponse :: ContainerPruneResponse
 mkContainerPruneResponse =
   ContainerPruneResponse
@@ -2222,7 +2231,7 @@ instance NFData ContainerState where
     `seq` rnf (containerStateStartedAt x)
     `seq` rnf (containerStateStatus x)
 
--- | A 'ContainerState' with the required fields given and the others 'Nothing'.
+-- | A t'ContainerState' with the required fields given and the others 'Nothing'.
 mkContainerState :: Int -> Bool -> ContainerStateStatus -> ContainerState
 mkContainerState x1 x2 x3 =
   ContainerState
@@ -2365,7 +2374,7 @@ instance NFData ContainerStatus where
     `seq` rnf (containerStatusExitCode x)
     `seq` rnf (containerStatusPID x)
 
--- | A 'ContainerStatus' with every field 'Nothing'.
+-- | A t'ContainerStatus' with every field 'Nothing'.
 mkContainerStatus :: ContainerStatus
 mkContainerStatus =
   ContainerStatus
@@ -2397,6 +2406,7 @@ instance ToJSON ContainerStatus where
         , maybe mempty ("PID" .=) (containerStatusPID x)
         ]
 
+-- | The API's @ContainerSummary@ definition.
 data ContainerSummary = ContainerSummary
   { -- | Command to run when starting the container
     containerSummaryCommand :: Maybe Text
@@ -2447,7 +2457,7 @@ instance NFData ContainerSummary where
     `seq` rnf (containerSummaryState x)
     `seq` rnf (containerSummaryStatus x)
 
--- | A 'ContainerSummary' with the required fields given and the others 'Nothing'.
+-- | A t'ContainerSummary' with the required fields given and the others 'Nothing'.
 mkContainerSummary :: Int64 -> ContainerId -> Text -> ImageRef -> Map Text Text -> [Text] -> ContainerStateStatus -> Text -> ContainerSummary
 mkContainerSummary x1 x2 x3 x4 x5 x6 x7 x8 =
   ContainerSummary
@@ -2527,6 +2537,7 @@ instance ToJSON ContainerSummary where
         , "Status" .= containerSummaryStatus x
         ]
 
+-- | The @HostConfig@ field of t'ContainerSummary'.
 data ContainerSummaryHostConfig = ContainerSummaryHostConfig
   { containerSummaryHostConfigNetworkMode :: Maybe Text
   }
@@ -2536,7 +2547,7 @@ instance NFData ContainerSummaryHostConfig where
   rnf x =
     rnf (containerSummaryHostConfigNetworkMode x)
 
--- | A 'ContainerSummaryHostConfig' with every field 'Nothing'.
+-- | A t'ContainerSummaryHostConfig' with every field 'Nothing'.
 mkContainerSummaryHostConfig :: ContainerSummaryHostConfig
 mkContainerSummaryHostConfig =
   ContainerSummaryHostConfig
@@ -2570,7 +2581,7 @@ instance NFData ContainerSummaryNetworkSettings where
   rnf x =
     rnf (containerSummaryNetworkSettingsNetworks x)
 
--- | A 'ContainerSummaryNetworkSettings' with every field 'Nothing'.
+-- | A t'ContainerSummaryNetworkSettings' with every field 'Nothing'.
 mkContainerSummaryNetworkSettings :: ContainerSummaryNetworkSettings
 mkContainerSummaryNetworkSettings =
   ContainerSummaryNetworkSettings
@@ -2609,7 +2620,7 @@ instance NFData ContainerTopResponse where
     rnf (containerTopResponseProcesses x)
     `seq` rnf (containerTopResponseTitles x)
 
--- | A 'ContainerTopResponse' with every field 'Nothing'.
+-- | A t'ContainerTopResponse' with every field 'Nothing'.
 mkContainerTopResponse :: ContainerTopResponse
 mkContainerTopResponse =
   ContainerTopResponse
@@ -2637,6 +2648,7 @@ instance ToJSON ContainerTopResponse where
         , maybe mempty ("Titles" .=) (containerTopResponseTitles x)
         ]
 
+-- | The body of the @ContainerUpdate@ operation.
 data ContainerUpdateRequest = ContainerUpdateRequest
   { -- | Limit read rate (bytes per second) from a device, in the form:
     --
@@ -2788,7 +2800,7 @@ instance NFData ContainerUpdateRequest where
     `seq` rnf (containerUpdateRequestRestartPolicy x)
     `seq` rnf (containerUpdateRequestUlimits x)
 
--- | A 'ContainerUpdateRequest' with every field 'Nothing'.
+-- | A t'ContainerUpdateRequest' with every field 'Nothing'.
 mkContainerUpdateRequest :: ContainerUpdateRequest
 mkContainerUpdateRequest =
   ContainerUpdateRequest
@@ -2946,7 +2958,7 @@ instance NFData ContainerUpdateResponse where
   rnf x =
     rnf (containerUpdateResponseWarnings x)
 
--- | A 'ContainerUpdateResponse' with every field 'Nothing'.
+-- | A t'ContainerUpdateResponse' with every field 'Nothing'.
 mkContainerUpdateResponse :: ContainerUpdateResponse
 mkContainerUpdateResponse =
   ContainerUpdateResponse
@@ -3029,7 +3041,7 @@ instance NFData ContainerWaitExitError where
   rnf x =
     rnf (containerWaitExitErrorMessage x)
 
--- | A 'ContainerWaitExitError' with every field 'Nothing'.
+-- | A t'ContainerWaitExitError' with every field 'Nothing'.
 mkContainerWaitExitError :: ContainerWaitExitError
 mkContainerWaitExitError =
   ContainerWaitExitError
@@ -3066,7 +3078,7 @@ instance NFData ContainerWaitResponse where
     rnf (containerWaitResponseError x)
     `seq` rnf (containerWaitResponseStatusCode x)
 
--- | A 'ContainerWaitResponse' with the required fields given and the others 'Nothing'.
+-- | A t'ContainerWaitResponse' with the required fields given and the others 'Nothing'.
 mkContainerWaitResponse :: Int64 -> ContainerWaitResponse
 mkContainerWaitResponse x1 =
   ContainerWaitResponse
@@ -3094,6 +3106,7 @@ instance ToJSON ContainerWaitResponse where
         , "StatusCode" .= containerWaitResponseStatusCode x
         ]
 
+-- | The API's @CreateImageInfo@ definition.
 data CreateImageInfo = CreateImageInfo
   { createImageInfoError :: Maybe Text
   , createImageInfoErrorDetail :: Maybe ErrorDetail
@@ -3113,7 +3126,7 @@ instance NFData CreateImageInfo where
     `seq` rnf (createImageInfoProgressDetail x)
     `seq` rnf (createImageInfoStatus x)
 
--- | A 'CreateImageInfo' with every field 'Nothing'.
+-- | A t'CreateImageInfo' with every field 'Nothing'.
 mkCreateImageInfo :: CreateImageInfo
 mkCreateImageInfo =
   CreateImageInfo
@@ -3171,7 +3184,7 @@ instance NFData DeviceMapping where
     `seq` rnf (deviceMappingPathInContainer x)
     `seq` rnf (deviceMappingPathOnHost x)
 
--- | A 'DeviceMapping' with every field 'Nothing'.
+-- | A t'DeviceMapping' with every field 'Nothing'.
 mkDeviceMapping :: DeviceMapping
 mkDeviceMapping =
   DeviceMapping
@@ -3224,7 +3237,7 @@ instance NFData DeviceRequest where
     `seq` rnf (deviceRequestDriver x)
     `seq` rnf (deviceRequestOptions x)
 
--- | A 'DeviceRequest' with every field 'Nothing'.
+-- | A t'DeviceRequest' with every field 'Nothing'.
 mkDeviceRequest :: DeviceRequest
 mkDeviceRequest =
   DeviceRequest
@@ -3278,7 +3291,7 @@ instance NFData DistributionInspect where
     rnf (distributionInspectDescriptor x)
     `seq` rnf (distributionInspectPlatforms x)
 
--- | A 'DistributionInspect' with the required fields given and the others 'Nothing'.
+-- | A t'DistributionInspect' with the required fields given and the others 'Nothing'.
 mkDistributionInspect :: OCIDescriptor -> [OCIPlatform] -> DistributionInspect
 mkDistributionInspect x1 x2 =
   DistributionInspect
@@ -3320,7 +3333,7 @@ instance NFData Driver where
     rnf (driverName x)
     `seq` rnf (driverOptions x)
 
--- | A 'Driver' with the required fields given and the others 'Nothing'.
+-- | A t'Driver' with the required fields given and the others 'Nothing'.
 mkDriver :: Text -> Driver
 mkDriver x1 =
   Driver
@@ -3362,7 +3375,7 @@ instance NFData EndpointIPAMConfig where
     `seq` rnf (endpointIPAMConfigIPv6Address x)
     `seq` rnf (endpointIPAMConfigLinkLocalIPs x)
 
--- | A 'EndpointIPAMConfig' with every field 'Nothing'.
+-- | A t'EndpointIPAMConfig' with every field 'Nothing'.
 mkEndpointIPAMConfig :: EndpointIPAMConfig
 mkEndpointIPAMConfig =
   EndpointIPAMConfig
@@ -3394,6 +3407,7 @@ instance ToJSON EndpointIPAMConfig where
         , maybe mempty ("LinkLocalIPs" .=) (endpointIPAMConfigLinkLocalIPs x)
         ]
 
+-- | The API's @EndpointPortConfig@ definition.
 data EndpointPortConfig = EndpointPortConfig
   { endpointPortConfigName :: Maybe Text
   , endpointPortConfigProtocol :: Maybe EndpointPortConfigProtocol
@@ -3422,7 +3436,7 @@ instance NFData EndpointPortConfig where
     `seq` rnf (endpointPortConfigPublishedPort x)
     `seq` rnf (endpointPortConfigTargetPort x)
 
--- | A 'EndpointPortConfig' with every field 'Nothing'.
+-- | A t'EndpointPortConfig' with every field 'Nothing'.
 mkEndpointPortConfig :: EndpointPortConfig
 mkEndpointPortConfig =
   EndpointPortConfig
@@ -3462,6 +3476,7 @@ instance ToJSON EndpointPortConfig where
         , maybe mempty ("TargetPort" .=) (endpointPortConfigTargetPort x)
         ]
 
+-- | The @Protocol@ field of t'EndpointPortConfig'.
 data EndpointPortConfigProtocol
   = EndpointPortConfigProtocolTcp
   | EndpointPortConfigProtocolUdp
@@ -3618,7 +3633,7 @@ instance NFData EndpointSettings where
     `seq` rnf (endpointSettingsMacAddress x)
     `seq` rnf (endpointSettingsNetworkID x)
 
--- | A 'EndpointSettings' with every field 'Nothing'.
+-- | A t'EndpointSettings' with every field 'Nothing'.
 mkEndpointSettings :: EndpointSettings
 mkEndpointSettings =
   EndpointSettings
@@ -3709,7 +3724,7 @@ instance NFData EndpointSpec where
     rnf (endpointSpecMode x)
     `seq` rnf (endpointSpecPorts x)
 
--- | A 'EndpointSpec' with every field 'Nothing'.
+-- | A t'EndpointSpec' with every field 'Nothing'.
 mkEndpointSpec :: EndpointSpec
 mkEndpointSpec =
   EndpointSpec
@@ -3796,7 +3811,7 @@ instance NFData EngineDescription where
     `seq` rnf (engineDescriptionLabels x)
     `seq` rnf (engineDescriptionPlugins x)
 
--- | A 'EngineDescription' with every field 'Nothing'.
+-- | A t'EngineDescription' with every field 'Nothing'.
 mkEngineDescription :: EngineDescription
 mkEngineDescription =
   EngineDescription
@@ -3828,6 +3843,7 @@ instance ToJSON EngineDescription where
         , maybe mempty ("Plugins" .=) (engineDescriptionPlugins x)
         ]
 
+-- | An item of the @Plugins@ field of t'EngineDescription'.
 data EngineDescriptionPluginsItem = EngineDescriptionPluginsItem
   { engineDescriptionPluginsItemName :: Maybe Text
   , engineDescriptionPluginsItemType :: Maybe Text
@@ -3839,7 +3855,7 @@ instance NFData EngineDescriptionPluginsItem where
     rnf (engineDescriptionPluginsItemName x)
     `seq` rnf (engineDescriptionPluginsItemType x)
 
--- | A 'EngineDescriptionPluginsItem' with every field 'Nothing'.
+-- | A t'EngineDescriptionPluginsItem' with every field 'Nothing'.
 mkEngineDescriptionPluginsItem :: EngineDescriptionPluginsItem
 mkEngineDescriptionPluginsItem =
   EngineDescriptionPluginsItem
@@ -3867,6 +3883,7 @@ instance ToJSON EngineDescriptionPluginsItem where
         , maybe mempty ("Type" .=) (engineDescriptionPluginsItemType x)
         ]
 
+-- | The API's @ErrorDetail@ definition.
 data ErrorDetail = ErrorDetail
   { errorDetailCode :: Maybe Int
   , errorDetailMessage :: Maybe Text
@@ -3878,7 +3895,7 @@ instance NFData ErrorDetail where
     rnf (errorDetailCode x)
     `seq` rnf (errorDetailMessage x)
 
--- | A 'ErrorDetail' with every field 'Nothing'.
+-- | A t'ErrorDetail' with every field 'Nothing'.
 mkErrorDetail :: ErrorDetail
 mkErrorDetail =
   ErrorDetail
@@ -3917,7 +3934,7 @@ instance NFData ErrorResponse where
   rnf x =
     rnf (errorResponseMessage x)
 
--- | A 'ErrorResponse' with the required fields given and the others 'Nothing'.
+-- | A t'ErrorResponse' with the required fields given and the others 'Nothing'.
 mkErrorResponse :: Text -> ErrorResponse
 mkErrorResponse x1 =
   ErrorResponse
@@ -3956,7 +3973,7 @@ instance NFData EventActor where
     rnf (eventActorAttributes x)
     `seq` rnf (eventActorID x)
 
--- | A 'EventActor' with every field 'Nothing'.
+-- | A t'EventActor' with every field 'Nothing'.
 mkEventActor :: EventActor
 mkEventActor =
   EventActor
@@ -4010,7 +4027,7 @@ instance NFData EventMessage where
     `seq` rnf (eventMessageTime x)
     `seq` rnf (eventMessageTimeNano x)
 
--- | A 'EventMessage' with every field 'Nothing'.
+-- | A t'EventMessage' with every field 'Nothing'.
 mkEventMessage :: EventMessage
 mkEventMessage =
   EventMessage
@@ -4172,6 +4189,7 @@ instance ToJSON EventMessageType where
   toJSON = String . eventMessageTypeToText
   toEncoding = toEncoding . eventMessageTypeToText
 
+-- | The body of the @ContainerExec@ operation.
 data ExecConfig = ExecConfig
   { -- | Attach to \`stderr\` of the exec command.
     execConfigAttachStderr :: Maybe Bool
@@ -4216,7 +4234,7 @@ instance NFData ExecConfig where
     `seq` rnf (execConfigUser x)
     `seq` rnf (execConfigWorkingDir x)
 
--- | A 'ExecConfig' with every field 'Nothing'.
+-- | A t'ExecConfig' with every field 'Nothing'.
 mkExecConfig :: ExecConfig
 mkExecConfig =
   ExecConfig
@@ -4304,6 +4322,7 @@ instance NFData ExecId where
 instance Hashable ExecId where
   hashWithSalt salt (ExecId t) = hashWithSalt salt t
 
+-- | An answer of the @ExecInspect@ operation.
 data ExecInspectResponse = ExecInspectResponse
   { execInspectResponseCanRemove :: Maybe Bool
   , execInspectResponseContainerID :: ContainerId
@@ -4334,7 +4353,7 @@ instance NFData ExecInspectResponse where
     `seq` rnf (execInspectResponseProcessConfig x)
     `seq` rnf (execInspectResponseRunning x)
 
--- | A 'ExecInspectResponse' with the required fields given and the others 'Nothing'.
+-- | A t'ExecInspectResponse' with the required fields given and the others 'Nothing'.
 mkExecInspectResponse :: ContainerId -> ExecId -> Bool -> ExecInspectResponse
 mkExecInspectResponse x1 x2 x3 =
   ExecInspectResponse
@@ -4398,6 +4417,7 @@ instance ToJSON ExecInspectResponse where
         , "Running" .= execInspectResponseRunning x
         ]
 
+-- | The body of the @ExecStart@ operation.
 data ExecStartConfig = ExecStartConfig
   { -- | Initial console size, as an \`[height, width]\` array.
     execStartConfigConsoleSize :: Maybe [Int]
@@ -4414,7 +4434,7 @@ instance NFData ExecStartConfig where
     `seq` rnf (execStartConfigDetach x)
     `seq` rnf (execStartConfigTty x)
 
--- | A 'ExecStartConfig' with every field 'Nothing'.
+-- | A t'ExecStartConfig' with every field 'Nothing'.
 mkExecStartConfig :: ExecStartConfig
 mkExecStartConfig =
   ExecStartConfig
@@ -4459,7 +4479,7 @@ instance NFData FilesystemChange where
     rnf (filesystemChangeKind x)
     `seq` rnf (filesystemChangePath x)
 
--- | A 'FilesystemChange' with the required fields given and the others 'Nothing'.
+-- | A t'FilesystemChange' with the required fields given and the others 'Nothing'.
 mkFilesystemChange :: ChangeType -> Text -> FilesystemChange
 mkFilesystemChange x1 x2 =
   FilesystemChange
@@ -4491,6 +4511,7 @@ instance ToJSON FilesystemChange where
 -- String resources (e.g, \`GPU=UUID1\`).
 type GenericResources = [GenericResourcesItem]
 
+-- | An item of the API's @GenericResources@ definition.
 data GenericResourcesItem = GenericResourcesItem
   { genericResourcesItemDiscreteResourceSpec :: Maybe GenericResourcesItemDiscreteResourceSpec
   , genericResourcesItemNamedResourceSpec :: Maybe GenericResourcesItemNamedResourceSpec
@@ -4502,7 +4523,7 @@ instance NFData GenericResourcesItem where
     rnf (genericResourcesItemDiscreteResourceSpec x)
     `seq` rnf (genericResourcesItemNamedResourceSpec x)
 
--- | A 'GenericResourcesItem' with every field 'Nothing'.
+-- | A t'GenericResourcesItem' with every field 'Nothing'.
 mkGenericResourcesItem :: GenericResourcesItem
 mkGenericResourcesItem =
   GenericResourcesItem
@@ -4530,6 +4551,7 @@ instance ToJSON GenericResourcesItem where
         , maybe mempty ("NamedResourceSpec" .=) (genericResourcesItemNamedResourceSpec x)
         ]
 
+-- | The @DiscreteResourceSpec@ field of t'GenericResourcesItem'.
 data GenericResourcesItemDiscreteResourceSpec = GenericResourcesItemDiscreteResourceSpec
   { genericResourcesItemDiscreteResourceSpecKind :: Maybe Text
   , genericResourcesItemDiscreteResourceSpecValue :: Maybe Int64
@@ -4541,7 +4563,7 @@ instance NFData GenericResourcesItemDiscreteResourceSpec where
     rnf (genericResourcesItemDiscreteResourceSpecKind x)
     `seq` rnf (genericResourcesItemDiscreteResourceSpecValue x)
 
--- | A 'GenericResourcesItemDiscreteResourceSpec' with every field 'Nothing'.
+-- | A t'GenericResourcesItemDiscreteResourceSpec' with every field 'Nothing'.
 mkGenericResourcesItemDiscreteResourceSpec :: GenericResourcesItemDiscreteResourceSpec
 mkGenericResourcesItemDiscreteResourceSpec =
   GenericResourcesItemDiscreteResourceSpec
@@ -4569,6 +4591,7 @@ instance ToJSON GenericResourcesItemDiscreteResourceSpec where
         , maybe mempty ("Value" .=) (genericResourcesItemDiscreteResourceSpecValue x)
         ]
 
+-- | The @NamedResourceSpec@ field of t'GenericResourcesItem'.
 data GenericResourcesItemNamedResourceSpec = GenericResourcesItemNamedResourceSpec
   { genericResourcesItemNamedResourceSpecKind :: Maybe Text
   , genericResourcesItemNamedResourceSpecValue :: Maybe Text
@@ -4580,7 +4603,7 @@ instance NFData GenericResourcesItemNamedResourceSpec where
     rnf (genericResourcesItemNamedResourceSpecKind x)
     `seq` rnf (genericResourcesItemNamedResourceSpecValue x)
 
--- | A 'GenericResourcesItemNamedResourceSpec' with every field 'Nothing'.
+-- | A t'GenericResourcesItemNamedResourceSpec' with every field 'Nothing'.
 mkGenericResourcesItemNamedResourceSpec :: GenericResourcesItemNamedResourceSpec
 mkGenericResourcesItemNamedResourceSpec =
   GenericResourcesItemNamedResourceSpec
@@ -4626,7 +4649,7 @@ instance NFData GraphDriverData where
     rnf (graphDriverDataData x)
     `seq` rnf (graphDriverDataName x)
 
--- | A 'GraphDriverData' with the required fields given and the others 'Nothing'.
+-- | A t'GraphDriverData' with the required fields given and the others 'Nothing'.
 mkGraphDriverData :: Map Text Text -> Text -> GraphDriverData
 mkGraphDriverData x1 x2 =
   GraphDriverData
@@ -4676,7 +4699,7 @@ instance NFData Health where
     `seq` rnf (healthLog x)
     `seq` rnf (healthStatus x)
 
--- | A 'Health' with every field 'Nothing'.
+-- | A t'Health' with every field 'Nothing'.
 mkHealth :: Health
 mkHealth =
   Health
@@ -4756,7 +4779,7 @@ instance NFData HealthConfig where
     `seq` rnf (healthConfigTest x)
     `seq` rnf (healthConfigTimeout x)
 
--- | A 'HealthConfig' with every field 'Nothing'.
+-- | A t'HealthConfig' with every field 'Nothing'.
 mkHealthConfig :: HealthConfig
 mkHealthConfig =
   HealthConfig
@@ -4883,7 +4906,7 @@ instance NFData HealthcheckResult where
     `seq` rnf (healthcheckResultOutput x)
     `seq` rnf (healthcheckResultStart x)
 
--- | A 'HealthcheckResult' with every field 'Nothing'.
+-- | A t'HealthcheckResult' with every field 'Nothing'.
 mkHealthcheckResult :: HealthcheckResult
 mkHealthcheckResult =
   HealthcheckResult
@@ -5273,7 +5296,7 @@ instance NFData HostConfig where
     `seq` rnf (hostConfigVolumeDriver x)
     `seq` rnf (hostConfigVolumesFrom x)
 
--- | A 'HostConfig' with every field 'Nothing'.
+-- | A t'HostConfig' with every field 'Nothing'.
 mkHostConfig :: HostConfig
 mkHostConfig =
   HostConfig
@@ -5687,7 +5710,7 @@ instance NFData HostConfigLogConfig where
     rnf (hostConfigLogConfigConfig x)
     `seq` rnf (hostConfigLogConfigType x)
 
--- | A 'HostConfigLogConfig' with every field 'Nothing'.
+-- | A t'HostConfigLogConfig' with every field 'Nothing'.
 mkHostConfigLogConfig :: HostConfigLogConfig
 mkHostConfigLogConfig =
   HostConfigLogConfig
@@ -5715,6 +5738,7 @@ instance ToJSON HostConfigLogConfig where
         , maybe mempty ("Type" .=) (hostConfigLogConfigType x)
         ]
 
+-- | The @Type@ field of t'HostConfigLogConfig'.
 data HostConfigLogConfigType
   = HostConfigLogConfigTypeJsonFile
   | HostConfigLogConfigTypeSyslog
@@ -5780,6 +5804,7 @@ instance ToJSON HostConfigLogConfigType where
   toJSON = String . hostConfigLogConfigTypeToText
   toEncoding = toEncoding . hostConfigLogConfigTypeToText
 
+-- | The API's @IPAM@ definition.
 data IPAM = IPAM
   { -- | List of IPAM configuration options, specified as a map:
     --
@@ -5800,7 +5825,7 @@ instance NFData IPAM where
     `seq` rnf (ipamDriver x)
     `seq` rnf (ipamOptions x)
 
--- | A 'IPAM' with every field 'Nothing'.
+-- | A t'IPAM' with every field 'Nothing'.
 mkIPAM :: IPAM
 mkIPAM =
   IPAM
@@ -5832,6 +5857,7 @@ instance ToJSON IPAM where
         , maybe mempty ("Options" .=) (ipamOptions x)
         ]
 
+-- | The API's @IPAMConfig@ definition.
 data IPAMConfig = IPAMConfig
   { ipamConfigAuxiliaryAddresses :: Maybe (Map Text Text)
   , ipamConfigGateway :: Maybe Text
@@ -5847,7 +5873,7 @@ instance NFData IPAMConfig where
     `seq` rnf (ipamConfigIPRange x)
     `seq` rnf (ipamConfigSubnet x)
 
--- | A 'IPAMConfig' with every field 'Nothing'.
+-- | A t'IPAMConfig' with every field 'Nothing'.
 mkIPAMConfig :: IPAMConfig
 mkIPAMConfig =
   IPAMConfig
@@ -5894,7 +5920,7 @@ instance NFData IdResponse where
   rnf x =
     rnf (idResponseId x)
 
--- | A 'IdResponse' with the required fields given and the others 'Nothing'.
+-- | A t'IdResponse' with the required fields given and the others 'Nothing'.
 mkIdResponse :: Text -> IdResponse
 mkIdResponse x1 =
   IdResponse
@@ -6059,7 +6085,7 @@ instance NFData ImageConfig where
     `seq` rnf (imageConfigVolumes x)
     `seq` rnf (imageConfigWorkingDir x)
 
--- | A 'ImageConfig' with every field 'Nothing'.
+-- | A t'ImageConfig' with every field 'Nothing'.
 mkImageConfig :: ImageConfig
 mkImageConfig =
   ImageConfig
@@ -6179,6 +6205,7 @@ instance ToJSON ImageConfig where
         , maybe mempty ("WorkingDir" .=) (imageConfigWorkingDir x)
         ]
 
+-- | The API's @ImageDeleteResponseItem@ definition.
 data ImageDeleteResponseItem = ImageDeleteResponseItem
   { -- | The image ID of an image that was deleted
     imageDeleteResponseItemDeleted :: Maybe Text
@@ -6192,7 +6219,7 @@ instance NFData ImageDeleteResponseItem where
     rnf (imageDeleteResponseItemDeleted x)
     `seq` rnf (imageDeleteResponseItemUntagged x)
 
--- | A 'ImageDeleteResponseItem' with every field 'Nothing'.
+-- | A t'ImageDeleteResponseItem' with every field 'Nothing'.
 mkImageDeleteResponseItem :: ImageDeleteResponseItem
 mkImageDeleteResponseItem =
   ImageDeleteResponseItem
@@ -6240,7 +6267,7 @@ instance NFData ImageHistoryResponseItem where
     `seq` rnf (imageHistoryResponseItemSize x)
     `seq` rnf (imageHistoryResponseItemTags x)
 
--- | A 'ImageHistoryResponseItem' with the required fields given and the others 'Nothing'.
+-- | A t'ImageHistoryResponseItem' with the required fields given and the others 'Nothing'.
 mkImageHistoryResponseItem :: Text -> Int64 -> Text -> Text -> Int64 -> [Text] -> ImageHistoryResponseItem
 mkImageHistoryResponseItem x1 x2 x3 x4 x5 x6 =
   ImageHistoryResponseItem
@@ -6294,7 +6321,7 @@ instance NFData ImageID where
   rnf x =
     rnf (imageIDID x)
 
--- | A 'ImageID' with every field 'Nothing'.
+-- | A t'ImageID' with every field 'Nothing'.
 mkImageID :: ImageID
 mkImageID =
   ImageID
@@ -6418,7 +6445,7 @@ instance NFData ImageInspect where
     `seq` rnf (imageInspectSize x)
     `seq` rnf (imageInspectVariant x)
 
--- | A 'ImageInspect' with the required fields given and the others 'Nothing'.
+-- | A t'ImageInspect' with the required fields given and the others 'Nothing'.
 mkImageInspect :: Text -> ImageRef -> Text -> ImageInspect
 mkImageInspect x1 x2 x3 =
   ImageInspect
@@ -6530,7 +6557,7 @@ instance NFData ImageInspectMetadata where
   rnf x =
     rnf (imageInspectMetadataLastTagTime x)
 
--- | A 'ImageInspectMetadata' with every field 'Nothing'.
+-- | A t'ImageInspectMetadata' with every field 'Nothing'.
 mkImageInspectMetadata :: ImageInspectMetadata
 mkImageInspectMetadata =
   ImageInspectMetadata
@@ -6566,7 +6593,7 @@ instance NFData ImageInspectRootFS where
     rnf (imageInspectRootFSLayers x)
     `seq` rnf (imageInspectRootFSType x)
 
--- | A 'ImageInspectRootFS' with the required fields given and the others 'Nothing'.
+-- | A t'ImageInspectRootFS' with the required fields given and the others 'Nothing'.
 mkImageInspectRootFS :: Text -> ImageInspectRootFS
 mkImageInspectRootFS x1 =
   ImageInspectRootFS
@@ -6594,6 +6621,7 @@ instance ToJSON ImageInspectRootFS where
         , "Type" .= imageInspectRootFSType x
         ]
 
+-- | An answer of the @ImagePrune@ operation.
 data ImagePruneResponse = ImagePruneResponse
   { -- | Images that were deleted
     imagePruneResponseImagesDeleted :: Maybe [ImageDeleteResponseItem]
@@ -6607,7 +6635,7 @@ instance NFData ImagePruneResponse where
     rnf (imagePruneResponseImagesDeleted x)
     `seq` rnf (imagePruneResponseSpaceReclaimed x)
 
--- | A 'ImagePruneResponse' with every field 'Nothing'.
+-- | A t'ImagePruneResponse' with every field 'Nothing'.
 mkImagePruneResponse :: ImagePruneResponse
 mkImagePruneResponse =
   ImagePruneResponse
@@ -6659,6 +6687,7 @@ instance NFData ImageRef where
 instance Hashable ImageRef where
   hashWithSalt salt (ImageRef t) = hashWithSalt salt t
 
+-- | An item of an answer of the @ImageSearch@ operation.
 data ImageSearchResponseItem = ImageSearchResponseItem
   { imageSearchResponseItemDescription :: Maybe Text
   , -- | Whether this repository has automated builds enabled.
@@ -6682,7 +6711,7 @@ instance NFData ImageSearchResponseItem where
     `seq` rnf (imageSearchResponseItemName x)
     `seq` rnf (imageSearchResponseItemStarCount x)
 
--- | A 'ImageSearchResponseItem' with every field 'Nothing'.
+-- | A t'ImageSearchResponseItem' with every field 'Nothing'.
 mkImageSearchResponseItem :: ImageSearchResponseItem
 mkImageSearchResponseItem =
   ImageSearchResponseItem
@@ -6722,6 +6751,7 @@ instance ToJSON ImageSearchResponseItem where
         , maybe mempty ("star_count" .=) (imageSearchResponseItemStarCount x)
         ]
 
+-- | The API's @ImageSummary@ definition.
 data ImageSummary = ImageSummary
   { -- | Number of containers using this image. Includes both stopped and running
     -- containers.
@@ -6787,7 +6817,7 @@ instance NFData ImageSummary where
     `seq` rnf (imageSummarySharedSize x)
     `seq` rnf (imageSummarySize x)
 
--- | A 'ImageSummary' with the required fields given and the others 'Nothing'.
+-- | A t'ImageSummary' with the required fields given and the others 'Nothing'.
 mkImageSummary :: Int -> Int -> ImageRef -> Map Text Text -> Text -> [Text] -> [Text] -> Int64 -> Int64 -> ImageSummary
 mkImageSummary x1 x2 x3 x4 x5 x6 x7 x8 x9 =
   ImageSummary
@@ -6874,7 +6904,7 @@ instance NFData IndexInfo where
     `seq` rnf (indexInfoOfficial x)
     `seq` rnf (indexInfoSecure x)
 
--- | A 'IndexInfo' with every field 'Nothing'.
+-- | A t'IndexInfo' with every field 'Nothing'.
 mkIndexInfo :: IndexInfo
 mkIndexInfo =
   IndexInfo
@@ -6924,7 +6954,7 @@ instance NFData JoinTokens where
     rnf (joinTokensManager x)
     `seq` rnf (joinTokensWorker x)
 
--- | A 'JoinTokens' with every field 'Nothing'.
+-- | A t'JoinTokens' with every field 'Nothing'.
 mkJoinTokens :: JoinTokens
 mkJoinTokens =
   JoinTokens
@@ -6967,7 +6997,7 @@ instance NFData Limit where
     `seq` rnf (limitNanoCPUs x)
     `seq` rnf (limitPids x)
 
--- | A 'Limit' with every field 'Nothing'.
+-- | A t'Limit' with every field 'Nothing'.
 mkLimit :: Limit
 mkLimit =
   Limit
@@ -7074,7 +7104,7 @@ instance NFData ManagerStatus where
     `seq` rnf (managerStatusLeader x)
     `seq` rnf (managerStatusReachability x)
 
--- | A 'ManagerStatus' with every field 'Nothing'.
+-- | A t'ManagerStatus' with every field 'Nothing'.
 mkManagerStatus :: ManagerStatus
 mkManagerStatus =
   ManagerStatus
@@ -7106,6 +7136,7 @@ instance ToJSON ManagerStatus where
         , maybe mempty ("Reachability" .=) (managerStatusReachability x)
         ]
 
+-- | The API's @Mount@ definition.
 data Mount = Mount
   { -- | Optional configuration for the \`bind\` type.
     mountBindOptions :: Maybe MountBindOptions
@@ -7148,7 +7179,7 @@ instance NFData Mount where
     `seq` rnf (mountType x)
     `seq` rnf (mountVolumeOptions x)
 
--- | A 'Mount' with every field 'Nothing'.
+-- | A t'Mount' with every field 'Nothing'.
 mkMount :: Mount
 mkMount =
   Mount
@@ -7224,7 +7255,7 @@ instance NFData MountBindOptions where
     `seq` rnf (mountBindOptionsReadOnlyForceRecursive x)
     `seq` rnf (mountBindOptionsReadOnlyNonRecursive x)
 
--- | A 'MountBindOptions' with every field 'Nothing'.
+-- | A t'MountBindOptions' with every field 'Nothing'.
 mkMountBindOptions :: MountBindOptions
 mkMountBindOptions =
   MountBindOptions
@@ -7372,7 +7403,7 @@ instance NFData MountPoint where
     `seq` rnf (mountPointSource x)
     `seq` rnf (mountPointType x)
 
--- | A 'MountPoint' with every field 'Nothing'.
+-- | A t'MountPoint' with every field 'Nothing'.
 mkMountPoint :: MountPoint
 mkMountPoint =
   MountPoint
@@ -7440,7 +7471,7 @@ instance NFData MountTmpfsOptions where
     rnf (mountTmpfsOptionsMode x)
     `seq` rnf (mountTmpfsOptionsSizeBytes x)
 
--- | A 'MountTmpfsOptions' with every field 'Nothing'.
+-- | A t'MountTmpfsOptions' with every field 'Nothing'.
 mkMountTmpfsOptions :: MountTmpfsOptions
 mkMountTmpfsOptions =
   MountTmpfsOptions
@@ -7545,7 +7576,7 @@ instance NFData MountVolumeOptions where
     `seq` rnf (mountVolumeOptionsLabels x)
     `seq` rnf (mountVolumeOptionsNoCopy x)
 
--- | A 'MountVolumeOptions' with every field 'Nothing'.
+-- | A t'MountVolumeOptions' with every field 'Nothing'.
 mkMountVolumeOptions :: MountVolumeOptions
 mkMountVolumeOptions =
   MountVolumeOptions
@@ -7591,7 +7622,7 @@ instance NFData MountVolumeOptionsDriverConfig where
     rnf (mountVolumeOptionsDriverConfigName x)
     `seq` rnf (mountVolumeOptionsDriverConfigOptions x)
 
--- | A 'MountVolumeOptionsDriverConfig' with every field 'Nothing'.
+-- | A t'MountVolumeOptionsDriverConfig' with every field 'Nothing'.
 mkMountVolumeOptionsDriverConfig :: MountVolumeOptionsDriverConfig
 mkMountVolumeOptionsDriverConfig =
   MountVolumeOptionsDriverConfig
@@ -7619,6 +7650,7 @@ instance ToJSON MountVolumeOptionsDriverConfig where
         , maybe mempty ("Options" .=) (mountVolumeOptionsDriverConfigOptions x)
         ]
 
+-- | The API's @Network@ definition.
 data Network = Network
   { -- | Whether a global \/ swarm scope network is manually attachable by regular
     -- containers from workers in swarm mode.
@@ -7681,7 +7713,7 @@ instance NFData Network where
     `seq` rnf (networkPeers x)
     `seq` rnf (networkScope x)
 
--- | A 'Network' with the required fields given and the others 'Nothing'.
+-- | A t'Network' with the required fields given and the others 'Nothing'.
 mkNetwork :: Text -> Text -> NetworkId -> Text -> Text -> Network
 mkNetwork x1 x2 x3 x4 x5 =
   Network
@@ -7781,7 +7813,7 @@ instance NFData NetworkAttachment where
     rnf (networkAttachmentAddresses x)
     `seq` rnf (networkAttachmentNetwork x)
 
--- | A 'NetworkAttachment' with every field 'Nothing'.
+-- | A t'NetworkAttachment' with every field 'Nothing'.
 mkNetworkAttachment :: NetworkAttachment
 mkNetworkAttachment =
   NetworkAttachment
@@ -7826,7 +7858,7 @@ instance NFData NetworkAttachmentConfig where
     `seq` rnf (networkAttachmentConfigDriverOpts x)
     `seq` rnf (networkAttachmentConfigTarget x)
 
--- | A 'NetworkAttachmentConfig' with every field 'Nothing'.
+-- | A t'NetworkAttachmentConfig' with every field 'Nothing'.
 mkNetworkAttachmentConfig :: NetworkAttachmentConfig
 mkNetworkAttachmentConfig =
   NetworkAttachmentConfig
@@ -7858,6 +7890,7 @@ instance ToJSON NetworkAttachmentConfig where
         , maybe mempty ("Target" .=) (networkAttachmentConfigTarget x)
         ]
 
+-- | The body of the @NetworkConnect@ operation.
 data NetworkConnectRequest = NetworkConnectRequest
   { -- | The ID or name of the container to connect to the network.
     networkConnectRequestContainer :: Maybe Text
@@ -7870,7 +7903,7 @@ instance NFData NetworkConnectRequest where
     rnf (networkConnectRequestContainer x)
     `seq` rnf (networkConnectRequestEndpointConfig x)
 
--- | A 'NetworkConnectRequest' with every field 'Nothing'.
+-- | A t'NetworkConnectRequest' with every field 'Nothing'.
 mkNetworkConnectRequest :: NetworkConnectRequest
 mkNetworkConnectRequest =
   NetworkConnectRequest
@@ -7898,6 +7931,7 @@ instance ToJSON NetworkConnectRequest where
         , maybe mempty ("EndpointConfig" .=) (networkConnectRequestEndpointConfig x)
         ]
 
+-- | The API's @NetworkContainer@ definition.
 data NetworkContainer = NetworkContainer
   { networkContainerEndpointID :: Maybe Text
   , networkContainerIPv4Address :: Maybe Text
@@ -7915,7 +7949,7 @@ instance NFData NetworkContainer where
     `seq` rnf (networkContainerMacAddress x)
     `seq` rnf (networkContainerName x)
 
--- | A 'NetworkContainer' with every field 'Nothing'.
+-- | A t'NetworkContainer' with every field 'Nothing'.
 mkNetworkContainer :: NetworkContainer
 mkNetworkContainer =
   NetworkContainer
@@ -7955,6 +7989,7 @@ instance ToJSON NetworkContainer where
         , maybe mempty ("Name" .=) (networkContainerName x)
         ]
 
+-- | The body of the @NetworkCreate@ operation.
 data NetworkCreateRequest = NetworkCreateRequest
   { -- | Globally scoped network is manually attachable by regular
     -- containers from workers in swarm mode.
@@ -8009,7 +8044,7 @@ instance NFData NetworkCreateRequest where
     `seq` rnf (networkCreateRequestOptions x)
     `seq` rnf (networkCreateRequestScope x)
 
--- | A 'NetworkCreateRequest' with the required fields given and the others 'Nothing'.
+-- | A t'NetworkCreateRequest' with the required fields given and the others 'Nothing'.
 mkNetworkCreateRequest :: Text -> NetworkCreateRequest
 mkNetworkCreateRequest x1 =
   NetworkCreateRequest
@@ -8081,6 +8116,7 @@ instance ToJSON NetworkCreateRequest where
         , maybe mempty ("Scope" .=) (networkCreateRequestScope x)
         ]
 
+-- | An answer of the @NetworkCreate@ operation.
 data NetworkCreateResponse = NetworkCreateResponse
   { -- | The ID of the created network.
     networkCreateResponseId :: NetworkId
@@ -8093,7 +8129,7 @@ instance NFData NetworkCreateResponse where
     rnf (networkCreateResponseId x)
     `seq` rnf (networkCreateResponseWarning x)
 
--- | A 'NetworkCreateResponse' with the required fields given and the others 'Nothing'.
+-- | A t'NetworkCreateResponse' with the required fields given and the others 'Nothing'.
 mkNetworkCreateResponse :: NetworkId -> NetworkCreateResponse
 mkNetworkCreateResponse x1 =
   NetworkCreateResponse
@@ -8121,6 +8157,7 @@ instance ToJSON NetworkCreateResponse where
         , maybe mempty ("Warning" .=) (networkCreateResponseWarning x)
         ]
 
+-- | The body of the @NetworkDisconnect@ operation.
 data NetworkDisconnectRequest = NetworkDisconnectRequest
   { -- | The ID or name of the container to disconnect from the network.
     networkDisconnectRequestContainer :: Maybe Text
@@ -8134,7 +8171,7 @@ instance NFData NetworkDisconnectRequest where
     rnf (networkDisconnectRequestContainer x)
     `seq` rnf (networkDisconnectRequestForce x)
 
--- | A 'NetworkDisconnectRequest' with every field 'Nothing'.
+-- | A t'NetworkDisconnectRequest' with every field 'Nothing'.
 mkNetworkDisconnectRequest :: NetworkDisconnectRequest
 mkNetworkDisconnectRequest =
   NetworkDisconnectRequest
@@ -8186,6 +8223,7 @@ instance NFData NetworkId where
 instance Hashable NetworkId where
   hashWithSalt salt (NetworkId t) = hashWithSalt salt t
 
+-- | An answer of the @NetworkPrune@ operation.
 data NetworkPruneResponse = NetworkPruneResponse
   { -- | Networks that were deleted
     networkPruneResponseNetworksDeleted :: Maybe [Text]
@@ -8196,7 +8234,7 @@ instance NFData NetworkPruneResponse where
   rnf x =
     rnf (networkPruneResponseNetworksDeleted x)
 
--- | A 'NetworkPruneResponse' with every field 'Nothing'.
+-- | A t'NetworkPruneResponse' with every field 'Nothing'.
 mkNetworkPruneResponse :: NetworkPruneResponse
 mkNetworkPruneResponse =
   NetworkPruneResponse
@@ -8351,7 +8389,7 @@ instance NFData NetworkSettings where
     `seq` rnf (networkSettingsSecondaryIPAddresses x)
     `seq` rnf (networkSettingsSecondaryIPv6Addresses x)
 
--- | A 'NetworkSettings' with every field 'Nothing'.
+-- | A t'NetworkSettings' with every field 'Nothing'.
 mkNetworkSettings :: NetworkSettings
 mkNetworkSettings =
   NetworkSettings
@@ -8459,7 +8497,7 @@ instance NFData NetworkingConfig where
   rnf x =
     rnf (networkingConfigEndpointsConfig x)
 
--- | A 'NetworkingConfig' with every field 'Nothing'.
+-- | A t'NetworkingConfig' with every field 'Nothing'.
 mkNetworkingConfig :: NetworkingConfig
 mkNetworkingConfig =
   NetworkingConfig
@@ -8483,6 +8521,7 @@ instance ToJSON NetworkingConfig where
         [ maybe mempty ("EndpointsConfig" .=) (networkingConfigEndpointsConfig x)
         ]
 
+-- | The API's @Node@ definition.
 data Node = Node
   { -- | Date and time at which the node was added to the swarm in
     -- [RFC 3339](https:\/\/www.ietf.org\/rfc\/rfc3339.txt) format with nano-seconds.
@@ -8510,7 +8549,7 @@ instance NFData Node where
     `seq` rnf (nodeUpdatedAt x)
     `seq` rnf (nodeVersion x)
 
--- | A 'Node' with every field 'Nothing'.
+-- | A t'Node' with every field 'Nothing'.
 mkNode :: Node
 mkNode =
   Node
@@ -8581,7 +8620,7 @@ instance NFData NodeDescription where
     `seq` rnf (nodeDescriptionResources x)
     `seq` rnf (nodeDescriptionTLSInfo x)
 
--- | A 'NodeDescription' with every field 'Nothing'.
+-- | A t'NodeDescription' with every field 'Nothing'.
 mkNodeDescription :: NodeDescription
 mkNodeDescription =
   NodeDescription
@@ -8645,6 +8684,7 @@ instance NFData NodeId where
 instance Hashable NodeId where
   hashWithSalt salt (NodeId t) = hashWithSalt salt t
 
+-- | The API's @NodeSpec@ definition.
 data NodeSpec = NodeSpec
   { -- | Availability of the node.
     nodeSpecAvailability :: Maybe NodeSpecAvailability
@@ -8664,7 +8704,7 @@ instance NFData NodeSpec where
     `seq` rnf (nodeSpecName x)
     `seq` rnf (nodeSpecRole x)
 
--- | A 'NodeSpec' with every field 'Nothing'.
+-- | A t'NodeSpec' with every field 'Nothing'.
 mkNodeSpec :: NodeSpec
 mkNodeSpec =
   NodeSpec
@@ -8861,7 +8901,7 @@ instance NFData NodeStatus where
     `seq` rnf (nodeStatusMessage x)
     `seq` rnf (nodeStatusState x)
 
--- | A 'NodeStatus' with every field 'Nothing'.
+-- | A t'NodeStatus' with every field 'Nothing'.
 mkNodeStatus :: NodeStatus
 mkNodeStatus =
   NodeStatus
@@ -8911,7 +8951,7 @@ instance NFData OCIDescriptor where
     `seq` rnf (ociDescriptorMediaType x)
     `seq` rnf (ociDescriptorSize x)
 
--- | A 'OCIDescriptor' with every field 'Nothing'.
+-- | A t'OCIDescriptor' with every field 'Nothing'.
 mkOCIDescriptor :: OCIDescriptor
 mkOCIDescriptor =
   OCIDescriptor
@@ -8970,7 +9010,7 @@ instance NFData OCIPlatform where
     `seq` rnf (ociPlatformOsVersion x)
     `seq` rnf (ociPlatformVariant x)
 
--- | A 'OCIPlatform' with every field 'Nothing'.
+-- | A t'OCIPlatform' with every field 'Nothing'.
 mkOCIPlatform :: OCIPlatform
 mkOCIPlatform =
   OCIPlatform
@@ -9029,7 +9069,7 @@ instance NFData ObjectVersion where
   rnf x =
     rnf (objectVersionIndex x)
 
--- | A 'ObjectVersion' with every field 'Nothing'.
+-- | A t'ObjectVersion' with every field 'Nothing'.
 mkObjectVersion :: ObjectVersion
 mkObjectVersion =
   ObjectVersion
@@ -9067,7 +9107,7 @@ instance NFData PeerInfo where
     rnf (peerInfoIP x)
     `seq` rnf (peerInfoName x)
 
--- | A 'PeerInfo' with every field 'Nothing'.
+-- | A t'PeerInfo' with every field 'Nothing'.
 mkPeerInfo :: PeerInfo
 mkPeerInfo =
   PeerInfo
@@ -9109,7 +9149,7 @@ instance NFData PeerNode where
     rnf (peerNodeAddr x)
     `seq` rnf (peerNodeNodeID x)
 
--- | A 'PeerNode' with every field 'Nothing'.
+-- | A t'PeerNode' with every field 'Nothing'.
 mkPeerNode :: PeerNode
 mkPeerNode =
   PeerNode
@@ -9152,7 +9192,7 @@ instance NFData Platform where
     rnf (platformArchitecture x)
     `seq` rnf (platformOS x)
 
--- | A 'Platform' with every field 'Nothing'.
+-- | A t'Platform' with every field 'Nothing'.
 mkPlatform :: Platform
 mkPlatform =
   Platform
@@ -9204,7 +9244,7 @@ instance NFData Plugin where
     `seq` rnf (pluginPluginReference x)
     `seq` rnf (pluginSettings x)
 
--- | A 'Plugin' with the required fields given and the others 'Nothing'.
+-- | A t'Plugin' with the required fields given and the others 'Nothing'.
 mkPlugin :: PluginConfig -> Bool -> PluginName -> PluginSettings -> Plugin
 mkPlugin x1 x2 x3 x4 =
   Plugin
@@ -9290,7 +9330,7 @@ instance NFData PluginConfig where
     `seq` rnf (pluginConfigWorkDir x)
     `seq` rnf (pluginConfigRootfs x)
 
--- | A 'PluginConfig' with the required fields given and the others 'Nothing'.
+-- | A t'PluginConfig' with the required fields given and the others 'Nothing'.
 mkPluginConfig :: PluginConfigArgs -> Text -> Text -> [Text] -> [PluginEnv] -> PluginConfigInterface -> Bool -> PluginConfigLinux -> [PluginMount] -> PluginConfigNetwork -> Bool -> Text -> Text -> PluginConfig
 mkPluginConfig x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 =
   PluginConfig
@@ -9374,6 +9414,7 @@ instance ToJSON PluginConfig where
         , maybe mempty ("rootfs" .=) (pluginConfigRootfs x)
         ]
 
+-- | The @Args@ field of t'PluginConfig'.
 data PluginConfigArgs = PluginConfigArgs
   { pluginConfigArgsDescription :: Text
   , pluginConfigArgsName :: Text
@@ -9389,7 +9430,7 @@ instance NFData PluginConfigArgs where
     `seq` rnf (pluginConfigArgsSettable x)
     `seq` rnf (pluginConfigArgsValue x)
 
--- | A 'PluginConfigArgs' with the required fields given and the others 'Nothing'.
+-- | A t'PluginConfigArgs' with the required fields given and the others 'Nothing'.
 mkPluginConfigArgs :: Text -> Text -> [Text] -> [Text] -> PluginConfigArgs
 mkPluginConfigArgs x1 x2 x3 x4 =
   PluginConfigArgs
@@ -9440,7 +9481,7 @@ instance NFData PluginConfigInterface where
     `seq` rnf (pluginConfigInterfaceSocket x)
     `seq` rnf (pluginConfigInterfaceTypes x)
 
--- | A 'PluginConfigInterface' with the required fields given and the others 'Nothing'.
+-- | A t'PluginConfigInterface' with the required fields given and the others 'Nothing'.
 mkPluginConfigInterface :: Text -> [PluginInterfaceType] -> PluginConfigInterface
 mkPluginConfigInterface x1 x2 =
   PluginConfigInterface
@@ -9517,6 +9558,7 @@ instance ToJSON PluginConfigInterfaceProtocolScheme where
   toJSON = String . pluginConfigInterfaceProtocolSchemeToText
   toEncoding = toEncoding . pluginConfigInterfaceProtocolSchemeToText
 
+-- | The @Linux@ field of t'PluginConfig'.
 data PluginConfigLinux = PluginConfigLinux
   { pluginConfigLinuxAllowAllDevices :: Bool
   , pluginConfigLinuxCapabilities :: [Text]
@@ -9530,7 +9572,7 @@ instance NFData PluginConfigLinux where
     `seq` rnf (pluginConfigLinuxCapabilities x)
     `seq` rnf (pluginConfigLinuxDevices x)
 
--- | A 'PluginConfigLinux' with the required fields given and the others 'Nothing'.
+-- | A t'PluginConfigLinux' with the required fields given and the others 'Nothing'.
 mkPluginConfigLinux :: Bool -> [Text] -> [PluginDevice] -> PluginConfigLinux
 mkPluginConfigLinux x1 x2 x3 =
   PluginConfigLinux
@@ -9562,6 +9604,7 @@ instance ToJSON PluginConfigLinux where
         , "Devices" .= pluginConfigLinuxDevices x
         ]
 
+-- | The @Network@ field of t'PluginConfig'.
 data PluginConfigNetwork = PluginConfigNetwork
   { pluginConfigNetworkType :: Text
   }
@@ -9571,7 +9614,7 @@ instance NFData PluginConfigNetwork where
   rnf x =
     rnf (pluginConfigNetworkType x)
 
--- | A 'PluginConfigNetwork' with the required fields given and the others 'Nothing'.
+-- | A t'PluginConfigNetwork' with the required fields given and the others 'Nothing'.
 mkPluginConfigNetwork :: Text -> PluginConfigNetwork
 mkPluginConfigNetwork x1 =
   PluginConfigNetwork
@@ -9595,6 +9638,7 @@ instance ToJSON PluginConfigNetwork where
         [ "Type" .= pluginConfigNetworkType x
         ]
 
+-- | The @rootfs@ field of t'PluginConfig'.
 data PluginConfigRootfs = PluginConfigRootfs
   { pluginConfigRootfsDiffIds :: Maybe [Text]
   , pluginConfigRootfsType :: Maybe Text
@@ -9606,7 +9650,7 @@ instance NFData PluginConfigRootfs where
     rnf (pluginConfigRootfsDiffIds x)
     `seq` rnf (pluginConfigRootfsType x)
 
--- | A 'PluginConfigRootfs' with every field 'Nothing'.
+-- | A t'PluginConfigRootfs' with every field 'Nothing'.
 mkPluginConfigRootfs :: PluginConfigRootfs
 mkPluginConfigRootfs =
   PluginConfigRootfs
@@ -9634,6 +9678,7 @@ instance ToJSON PluginConfigRootfs where
         , maybe mempty ("type" .=) (pluginConfigRootfsType x)
         ]
 
+-- | The @User@ field of t'PluginConfig'.
 data PluginConfigUser = PluginConfigUser
   { pluginConfigUserGID :: Maybe Word32
   , pluginConfigUserUID :: Maybe Word32
@@ -9645,7 +9690,7 @@ instance NFData PluginConfigUser where
     rnf (pluginConfigUserGID x)
     `seq` rnf (pluginConfigUserUID x)
 
--- | A 'PluginConfigUser' with every field 'Nothing'.
+-- | A t'PluginConfigUser' with every field 'Nothing'.
 mkPluginConfigUser :: PluginConfigUser
 mkPluginConfigUser =
   PluginConfigUser
@@ -9673,6 +9718,7 @@ instance ToJSON PluginConfigUser where
         , maybe mempty ("UID" .=) (pluginConfigUserUID x)
         ]
 
+-- | The API's @PluginDevice@ definition.
 data PluginDevice = PluginDevice
   { pluginDeviceDescription :: Text
   , pluginDeviceName :: Text
@@ -9688,7 +9734,7 @@ instance NFData PluginDevice where
     `seq` rnf (pluginDevicePath x)
     `seq` rnf (pluginDeviceSettable x)
 
--- | A 'PluginDevice' with the required fields given and the others 'Nothing'.
+-- | A t'PluginDevice' with the required fields given and the others 'Nothing'.
 mkPluginDevice :: Text -> Text -> Text -> [Text] -> PluginDevice
 mkPluginDevice x1 x2 x3 x4 =
   PluginDevice
@@ -9724,6 +9770,7 @@ instance ToJSON PluginDevice where
         , "Settable" .= pluginDeviceSettable x
         ]
 
+-- | The API's @PluginEnv@ definition.
 data PluginEnv = PluginEnv
   { pluginEnvDescription :: Text
   , pluginEnvName :: Text
@@ -9739,7 +9786,7 @@ instance NFData PluginEnv where
     `seq` rnf (pluginEnvSettable x)
     `seq` rnf (pluginEnvValue x)
 
--- | A 'PluginEnv' with the required fields given and the others 'Nothing'.
+-- | A t'PluginEnv' with the required fields given and the others 'Nothing'.
 mkPluginEnv :: Text -> Text -> [Text] -> Text -> PluginEnv
 mkPluginEnv x1 x2 x3 x4 =
   PluginEnv
@@ -9775,6 +9822,7 @@ instance ToJSON PluginEnv where
         , "Value" .= pluginEnvValue x
         ]
 
+-- | The API's @PluginInterfaceType@ definition.
 data PluginInterfaceType = PluginInterfaceType
   { pluginInterfaceTypeCapability :: Text
   , pluginInterfaceTypePrefix :: Text
@@ -9788,7 +9836,7 @@ instance NFData PluginInterfaceType where
     `seq` rnf (pluginInterfaceTypePrefix x)
     `seq` rnf (pluginInterfaceTypeVersion x)
 
--- | A 'PluginInterfaceType' with the required fields given and the others 'Nothing'.
+-- | A t'PluginInterfaceType' with the required fields given and the others 'Nothing'.
 mkPluginInterfaceType :: Text -> Text -> Text -> PluginInterfaceType
 mkPluginInterfaceType x1 x2 x3 =
   PluginInterfaceType
@@ -9820,6 +9868,7 @@ instance ToJSON PluginInterfaceType where
         , "Version" .= pluginInterfaceTypeVersion x
         ]
 
+-- | The API's @PluginMount@ definition.
 data PluginMount = PluginMount
   { pluginMountDescription :: Text
   , pluginMountDestination :: Text
@@ -9841,7 +9890,7 @@ instance NFData PluginMount where
     `seq` rnf (pluginMountSource x)
     `seq` rnf (pluginMountType x)
 
--- | A 'PluginMount' with the required fields given and the others 'Nothing'.
+-- | A t'PluginMount' with the required fields given and the others 'Nothing'.
 mkPluginMount :: Text -> Text -> Text -> [Text] -> [Text] -> Text -> Text -> PluginMount
 mkPluginMount x1 x2 x3 x4 x5 x6 x7 =
   PluginMount
@@ -9928,7 +9977,7 @@ instance NFData PluginPrivilege where
     `seq` rnf (pluginPrivilegeName x)
     `seq` rnf (pluginPrivilegeValue x)
 
--- | A 'PluginPrivilege' with every field 'Nothing'.
+-- | A t'PluginPrivilege' with every field 'Nothing'.
 mkPluginPrivilege :: PluginPrivilege
 mkPluginPrivilege =
   PluginPrivilege
@@ -9976,7 +10025,7 @@ instance NFData PluginSettings where
     `seq` rnf (pluginSettingsEnv x)
     `seq` rnf (pluginSettingsMounts x)
 
--- | A 'PluginSettings' with the required fields given and the others 'Nothing'.
+-- | A t'PluginSettings' with the required fields given and the others 'Nothing'.
 mkPluginSettings :: [Text] -> [PluginDevice] -> [Text] -> [PluginMount] -> PluginSettings
 mkPluginSettings x1 x2 x3 x4 =
   PluginSettings
@@ -10038,7 +10087,7 @@ instance NFData PluginsInfo where
     `seq` rnf (pluginsInfoNetwork x)
     `seq` rnf (pluginsInfoVolume x)
 
--- | A 'PluginsInfo' with every field 'Nothing'.
+-- | A t'PluginsInfo' with every field 'Nothing'.
 mkPluginsInfo :: PluginsInfo
 mkPluginsInfo =
   PluginsInfo
@@ -10093,7 +10142,7 @@ instance NFData Port where
     `seq` rnf (portPublicPort x)
     `seq` rnf (portType x)
 
--- | A 'Port' with the required fields given and the others 'Nothing'.
+-- | A t'Port' with the required fields given and the others 'Nothing'.
 mkPort :: Word16 -> PortType -> Port
 mkPort x1 x2 =
   Port
@@ -10144,7 +10193,7 @@ instance NFData PortBinding where
     rnf (portBindingHostIp x)
     `seq` rnf (portBindingHostPort x)
 
--- | A 'PortBinding' with every field 'Nothing'.
+-- | A t'PortBinding' with every field 'Nothing'.
 mkPortBinding :: PortBinding
 mkPortBinding =
   PortBinding
@@ -10190,7 +10239,7 @@ instance NFData PortStatus where
   rnf x =
     rnf (portStatusPorts x)
 
--- | A 'PortStatus' with every field 'Nothing'.
+-- | A t'PortStatus' with every field 'Nothing'.
 mkPortStatus :: PortStatus
 mkPortStatus =
   PortStatus
@@ -10214,6 +10263,7 @@ instance ToJSON PortStatus where
         [ maybe mempty ("Ports" .=) (portStatusPorts x)
         ]
 
+-- | The @Type@ field of t'Port'.
 data PortType
   = PortTypeTcp
   | PortTypeUdp
@@ -10261,6 +10311,7 @@ instance ToJSON PortType where
   toJSON = String . portTypeToText
   toEncoding = toEncoding . portTypeToText
 
+-- | The API's @ProcessConfig@ definition.
 data ProcessConfig = ProcessConfig
   { processConfigArguments :: Maybe [Text]
   , processConfigEntrypoint :: Maybe Text
@@ -10278,7 +10329,7 @@ instance NFData ProcessConfig where
     `seq` rnf (processConfigTty x)
     `seq` rnf (processConfigUser x)
 
--- | A 'ProcessConfig' with every field 'Nothing'.
+-- | A t'ProcessConfig' with every field 'Nothing'.
 mkProcessConfig :: ProcessConfig
 mkProcessConfig =
   ProcessConfig
@@ -10318,6 +10369,7 @@ instance ToJSON ProcessConfig where
         , maybe mempty ("user" .=) (processConfigUser x)
         ]
 
+-- | The API's @ProgressDetail@ definition.
 data ProgressDetail = ProgressDetail
   { progressDetailCurrent :: Maybe Int
   , progressDetailTotal :: Maybe Int
@@ -10329,7 +10381,7 @@ instance NFData ProgressDetail where
     rnf (progressDetailCurrent x)
     `seq` rnf (progressDetailTotal x)
 
--- | A 'ProgressDetail' with every field 'Nothing'.
+-- | A t'ProgressDetail' with every field 'Nothing'.
 mkProgressDetail :: ProgressDetail
 mkProgressDetail =
   ProgressDetail
@@ -10357,6 +10409,7 @@ instance ToJSON ProgressDetail where
         , maybe mempty ("total" .=) (progressDetailTotal x)
         ]
 
+-- | The API's @PushImageInfo@ definition.
 data PushImageInfo = PushImageInfo
   { pushImageInfoError :: Maybe Text
   , pushImageInfoProgress :: Maybe Text
@@ -10372,7 +10425,7 @@ instance NFData PushImageInfo where
     `seq` rnf (pushImageInfoProgressDetail x)
     `seq` rnf (pushImageInfoStatus x)
 
--- | A 'PushImageInfo' with every field 'Nothing'.
+-- | A t'PushImageInfo' with every field 'Nothing'.
 mkPushImageInfo :: PushImageInfo
 mkPushImageInfo =
   PushImageInfo
@@ -10513,7 +10566,7 @@ instance NFData RegistryServiceConfig where
     `seq` rnf (registryServiceConfigInsecureRegistryCIDRs x)
     `seq` rnf (registryServiceConfigMirrors x)
 
--- | A 'RegistryServiceConfig' with every field 'Nothing'.
+-- | A t'RegistryServiceConfig' with every field 'Nothing'.
 mkRegistryServiceConfig :: RegistryServiceConfig
 mkRegistryServiceConfig =
   RegistryServiceConfig
@@ -10568,7 +10621,7 @@ instance NFData ResourceObject where
     `seq` rnf (resourceObjectMemoryBytes x)
     `seq` rnf (resourceObjectNanoCPUs x)
 
--- | A 'ResourceObject' with every field 'Nothing'.
+-- | A t'ResourceObject' with every field 'Nothing'.
 mkResourceObject :: ResourceObject
 mkResourceObject =
   ResourceObject
@@ -10750,7 +10803,7 @@ instance NFData Resources where
     `seq` rnf (resourcesPidsLimit x)
     `seq` rnf (resourcesUlimits x)
 
--- | A 'Resources' with every field 'Nothing'.
+-- | A t'Resources' with every field 'Nothing'.
 mkResources :: Resources
 mkResources =
   Resources
@@ -10894,6 +10947,7 @@ instance ToJSON Resources where
         , maybe mempty ("Ulimits" .=) (resourcesUlimits x)
         ]
 
+-- | An item of the @BlkioWeightDevice@ field of t'HostConfig'.
 data ResourcesBlkioWeightDeviceItem = ResourcesBlkioWeightDeviceItem
   { resourcesBlkioWeightDeviceItemPath :: Maybe Text
   , resourcesBlkioWeightDeviceItemWeight :: Maybe Int
@@ -10905,7 +10959,7 @@ instance NFData ResourcesBlkioWeightDeviceItem where
     rnf (resourcesBlkioWeightDeviceItemPath x)
     `seq` rnf (resourcesBlkioWeightDeviceItemWeight x)
 
--- | A 'ResourcesBlkioWeightDeviceItem' with every field 'Nothing'.
+-- | A t'ResourcesBlkioWeightDeviceItem' with every field 'Nothing'.
 mkResourcesBlkioWeightDeviceItem :: ResourcesBlkioWeightDeviceItem
 mkResourcesBlkioWeightDeviceItem =
   ResourcesBlkioWeightDeviceItem
@@ -10933,6 +10987,7 @@ instance ToJSON ResourcesBlkioWeightDeviceItem where
         , maybe mempty ("Weight" .=) (resourcesBlkioWeightDeviceItemWeight x)
         ]
 
+-- | An item of the @Ulimits@ field of t'HostConfig'.
 data ResourcesUlimitsItem = ResourcesUlimitsItem
   { -- | Hard limit
     resourcesUlimitsItemHard :: Maybe Int
@@ -10949,7 +11004,7 @@ instance NFData ResourcesUlimitsItem where
     `seq` rnf (resourcesUlimitsItemName x)
     `seq` rnf (resourcesUlimitsItemSoft x)
 
--- | A 'ResourcesUlimitsItem' with every field 'Nothing'.
+-- | A t'ResourcesUlimitsItem' with every field 'Nothing'.
 mkResourcesUlimitsItem :: ResourcesUlimitsItem
 mkResourcesUlimitsItem =
   ResourcesUlimitsItem
@@ -11003,7 +11058,7 @@ instance NFData RestartPolicy where
     rnf (restartPolicyMaximumRetryCount x)
     `seq` rnf (restartPolicyName x)
 
--- | A 'RestartPolicy' with every field 'Nothing'.
+-- | A t'RestartPolicy' with every field 'Nothing'.
 mkRestartPolicy :: RestartPolicy
 mkRestartPolicy =
   RestartPolicy
@@ -11127,7 +11182,7 @@ instance NFData Runtime where
     `seq` rnf (runtimeRuntimeArgs x)
     `seq` rnf (runtimeStatus x)
 
--- | A 'Runtime' with every field 'Nothing'.
+-- | A t'Runtime' with every field 'Nothing'.
 mkRuntime :: Runtime
 mkRuntime =
   Runtime
@@ -11159,6 +11214,7 @@ instance ToJSON Runtime where
         , maybe mempty ("status" .=) (runtimeStatus x)
         ]
 
+-- | The API's @Secret@ definition.
 data Secret = Secret
   { secretCreatedAt :: Maybe Text
   , secretID :: Maybe SecretId
@@ -11176,7 +11232,7 @@ instance NFData Secret where
     `seq` rnf (secretUpdatedAt x)
     `seq` rnf (secretVersion x)
 
--- | A 'Secret' with every field 'Nothing'.
+-- | A t'Secret' with every field 'Nothing'.
 mkSecret :: Secret
 mkSecret =
   Secret
@@ -11240,6 +11296,7 @@ instance NFData SecretId where
 instance Hashable SecretId where
   hashWithSalt salt (SecretId t) = hashWithSalt salt t
 
+-- | The API's @SecretSpec@ definition.
 data SecretSpec = SecretSpec
   { -- | Data is the data to store as a secret, formatted as a standard base64-encoded
     -- ([RFC 4648](https:\/\/tools.ietf.org\/html\/rfc4648\#section-4)) string.
@@ -11273,7 +11330,7 @@ instance NFData SecretSpec where
     `seq` rnf (secretSpecName x)
     `seq` rnf (secretSpecTemplating x)
 
--- | A 'SecretSpec' with every field 'Nothing'.
+-- | A t'SecretSpec' with every field 'Nothing'.
 mkSecretSpec :: SecretSpec
 mkSecretSpec =
   SecretSpec
@@ -11313,6 +11370,7 @@ instance ToJSON SecretSpec where
         , maybe mempty ("Templating" .=) (secretSpecTemplating x)
         ]
 
+-- | The API's @Service@ definition.
 data Service = Service
   { serviceCreatedAt :: Maybe Text
   , serviceEndpoint :: Maybe ServiceEndpoint
@@ -11345,7 +11403,7 @@ instance NFData Service where
     `seq` rnf (serviceUpdatedAt x)
     `seq` rnf (serviceVersion x)
 
--- | A 'Service' with every field 'Nothing'.
+-- | A t'Service' with every field 'Nothing'.
 mkService :: Service
 mkService =
   Service
@@ -11418,7 +11476,7 @@ instance NFData ServiceCreateResponse where
     rnf (serviceCreateResponseID x)
     `seq` rnf (serviceCreateResponseWarnings x)
 
--- | A 'ServiceCreateResponse' with every field 'Nothing'.
+-- | A t'ServiceCreateResponse' with every field 'Nothing'.
 mkServiceCreateResponse :: ServiceCreateResponse
 mkServiceCreateResponse =
   ServiceCreateResponse
@@ -11446,6 +11504,7 @@ instance ToJSON ServiceCreateResponse where
         , maybe mempty ("Warnings" .=) (serviceCreateResponseWarnings x)
         ]
 
+-- | The @Endpoint@ field of t'Service'.
 data ServiceEndpoint = ServiceEndpoint
   { serviceEndpointPorts :: Maybe [EndpointPortConfig]
   , serviceEndpointSpec :: Maybe EndpointSpec
@@ -11459,7 +11518,7 @@ instance NFData ServiceEndpoint where
     `seq` rnf (serviceEndpointSpec x)
     `seq` rnf (serviceEndpointVirtualIPs x)
 
--- | A 'ServiceEndpoint' with every field 'Nothing'.
+-- | A t'ServiceEndpoint' with every field 'Nothing'.
 mkServiceEndpoint :: ServiceEndpoint
 mkServiceEndpoint =
   ServiceEndpoint
@@ -11491,6 +11550,7 @@ instance ToJSON ServiceEndpoint where
         , maybe mempty ("VirtualIPs" .=) (serviceEndpointVirtualIPs x)
         ]
 
+-- | An item of the @VirtualIPs@ field of t'ServiceEndpoint'.
 data ServiceEndpointVirtualIPsItem = ServiceEndpointVirtualIPsItem
   { serviceEndpointVirtualIPsItemAddr :: Maybe Text
   , serviceEndpointVirtualIPsItemNetworkID :: Maybe Text
@@ -11502,7 +11562,7 @@ instance NFData ServiceEndpointVirtualIPsItem where
     rnf (serviceEndpointVirtualIPsItemAddr x)
     `seq` rnf (serviceEndpointVirtualIPsItemNetworkID x)
 
--- | A 'ServiceEndpointVirtualIPsItem' with every field 'Nothing'.
+-- | A t'ServiceEndpointVirtualIPsItem' with every field 'Nothing'.
 mkServiceEndpointVirtualIPsItem :: ServiceEndpointVirtualIPsItem
 mkServiceEndpointVirtualIPsItem =
   ServiceEndpointVirtualIPsItem
@@ -11579,7 +11639,7 @@ instance NFData ServiceJobStatus where
     rnf (serviceJobStatusJobIteration x)
     `seq` rnf (serviceJobStatusLastExecution x)
 
--- | A 'ServiceJobStatus' with every field 'Nothing'.
+-- | A t'ServiceJobStatus' with every field 'Nothing'.
 mkServiceJobStatus :: ServiceJobStatus
 mkServiceJobStatus =
   ServiceJobStatus
@@ -11632,7 +11692,7 @@ instance NFData ServiceServiceStatus where
     `seq` rnf (serviceServiceStatusDesiredTasks x)
     `seq` rnf (serviceServiceStatusRunningTasks x)
 
--- | A 'ServiceServiceStatus' with every field 'Nothing'.
+-- | A t'ServiceServiceStatus' with every field 'Nothing'.
 mkServiceServiceStatus :: ServiceServiceStatus
 mkServiceServiceStatus =
   ServiceServiceStatus
@@ -11696,7 +11756,7 @@ instance NFData ServiceSpec where
     `seq` rnf (serviceSpecTaskTemplate x)
     `seq` rnf (serviceSpecUpdateConfig x)
 
--- | A 'ServiceSpec' with every field 'Nothing'.
+-- | A t'ServiceSpec' with every field 'Nothing'.
 mkServiceSpec :: ServiceSpec
 mkServiceSpec =
   ServiceSpec
@@ -11768,7 +11828,7 @@ instance NFData ServiceSpecMode where
     `seq` rnf (serviceSpecModeReplicated x)
     `seq` rnf (serviceSpecModeReplicatedJob x)
 
--- | A 'ServiceSpecMode' with every field 'Nothing'.
+-- | A t'ServiceSpecMode' with every field 'Nothing'.
 mkServiceSpecMode :: ServiceSpecMode
 mkServiceSpecMode =
   ServiceSpecMode
@@ -11804,6 +11864,7 @@ instance ToJSON ServiceSpecMode where
         , maybe mempty ("ReplicatedJob" .=) (serviceSpecModeReplicatedJob x)
         ]
 
+-- | The @Replicated@ field of t'ServiceSpecMode'.
 data ServiceSpecModeReplicated = ServiceSpecModeReplicated
   { serviceSpecModeReplicatedReplicas :: Maybe Int64
   }
@@ -11813,7 +11874,7 @@ instance NFData ServiceSpecModeReplicated where
   rnf x =
     rnf (serviceSpecModeReplicatedReplicas x)
 
--- | A 'ServiceSpecModeReplicated' with every field 'Nothing'.
+-- | A t'ServiceSpecModeReplicated' with every field 'Nothing'.
 mkServiceSpecModeReplicated :: ServiceSpecModeReplicated
 mkServiceSpecModeReplicated =
   ServiceSpecModeReplicated
@@ -11853,7 +11914,7 @@ instance NFData ServiceSpecModeReplicatedJob where
     rnf (serviceSpecModeReplicatedJobMaxConcurrent x)
     `seq` rnf (serviceSpecModeReplicatedJobTotalCompletions x)
 
--- | A 'ServiceSpecModeReplicatedJob' with every field 'Nothing'.
+-- | A t'ServiceSpecModeReplicatedJob' with every field 'Nothing'.
 mkServiceSpecModeReplicatedJob :: ServiceSpecModeReplicatedJob
 mkServiceSpecModeReplicatedJob =
   ServiceSpecModeReplicatedJob
@@ -11914,7 +11975,7 @@ instance NFData ServiceSpecRollbackConfig where
     `seq` rnf (serviceSpecRollbackConfigOrder x)
     `seq` rnf (serviceSpecRollbackConfigParallelism x)
 
--- | A 'ServiceSpecRollbackConfig' with every field 'Nothing'.
+-- | A t'ServiceSpecRollbackConfig' with every field 'Nothing'.
 mkServiceSpecRollbackConfig :: ServiceSpecRollbackConfig
 mkServiceSpecRollbackConfig =
   ServiceSpecRollbackConfig
@@ -12084,7 +12145,7 @@ instance NFData ServiceSpecUpdateConfig where
     `seq` rnf (serviceSpecUpdateConfigOrder x)
     `seq` rnf (serviceSpecUpdateConfigParallelism x)
 
--- | A 'ServiceSpecUpdateConfig' with every field 'Nothing'.
+-- | A t'ServiceSpecUpdateConfig' with every field 'Nothing'.
 mkServiceSpecUpdateConfig :: ServiceSpecUpdateConfig
 mkServiceSpecUpdateConfig =
   ServiceSpecUpdateConfig
@@ -12224,6 +12285,7 @@ instance ToJSON ServiceSpecUpdateConfigOrder where
   toJSON = String . serviceSpecUpdateConfigOrderToText
   toEncoding = toEncoding . serviceSpecUpdateConfigOrderToText
 
+-- | The API's @ServiceUpdateResponse@ definition.
 data ServiceUpdateResponse = ServiceUpdateResponse
   { -- | Optional warning messages
     serviceUpdateResponseWarnings :: Maybe [Text]
@@ -12234,7 +12296,7 @@ instance NFData ServiceUpdateResponse where
   rnf x =
     rnf (serviceUpdateResponseWarnings x)
 
--- | A 'ServiceUpdateResponse' with every field 'Nothing'.
+-- | A t'ServiceUpdateResponse' with every field 'Nothing'.
 mkServiceUpdateResponse :: ServiceUpdateResponse
 mkServiceUpdateResponse =
   ServiceUpdateResponse
@@ -12274,7 +12336,7 @@ instance NFData ServiceUpdateStatus where
     `seq` rnf (serviceUpdateStatusStartedAt x)
     `seq` rnf (serviceUpdateStatusState x)
 
--- | A 'ServiceUpdateStatus' with every field 'Nothing'.
+-- | A t'ServiceUpdateStatus' with every field 'Nothing'.
 mkServiceUpdateStatus :: ServiceUpdateStatus
 mkServiceUpdateStatus =
   ServiceUpdateStatus
@@ -12310,6 +12372,7 @@ instance ToJSON ServiceUpdateStatus where
         , maybe mempty ("State" .=) (serviceUpdateStatusState x)
         ]
 
+-- | The @State@ field of t'ServiceUpdateStatus'.
 data ServiceUpdateStatusState
   = ServiceUpdateStatusStateUpdating
   | ServiceUpdateStatusStatePaused
@@ -12357,6 +12420,7 @@ instance ToJSON ServiceUpdateStatusState where
   toJSON = String . serviceUpdateStatusStateToText
   toEncoding = toEncoding . serviceUpdateStatusStateToText
 
+-- | The API's @Swarm@ definition.
 data Swarm = Swarm
   { -- | Date and time at which the swarm was initialised in
     -- [RFC 3339](https:\/\/www.ietf.org\/rfc\/rfc3339.txt) format with nano-seconds.
@@ -12399,7 +12463,7 @@ instance NFData Swarm where
     `seq` rnf (swarmUpdatedAt x)
     `seq` rnf (swarmVersion x)
 
--- | A 'Swarm' with every field 'Nothing'.
+-- | A t'Swarm' with every field 'Nothing'.
 mkSwarm :: Swarm
 mkSwarm =
   Swarm
@@ -12495,7 +12559,7 @@ instance NFData SwarmInfo where
     `seq` rnf (swarmInfoNodes x)
     `seq` rnf (swarmInfoRemoteManagers x)
 
--- | A 'SwarmInfo' with every field 'Nothing'.
+-- | A t'SwarmInfo' with every field 'Nothing'.
 mkSwarmInfo :: SwarmInfo
 mkSwarmInfo =
   SwarmInfo
@@ -12551,6 +12615,7 @@ instance ToJSON SwarmInfo where
         , maybe mempty ("RemoteManagers" .=) (swarmInfoRemoteManagers x)
         ]
 
+-- | The body of the @SwarmInit@ operation.
 data SwarmInitRequest = SwarmInitRequest
   { -- | Externally reachable address advertised to other nodes. This
     -- can either be an address\/port combination in the form
@@ -12604,7 +12669,7 @@ instance NFData SwarmInitRequest where
     `seq` rnf (swarmInitRequestSpec x)
     `seq` rnf (swarmInitRequestSubnetSize x)
 
--- | A 'SwarmInitRequest' with every field 'Nothing'.
+-- | A t'SwarmInitRequest' with every field 'Nothing'.
 mkSwarmInitRequest :: SwarmInitRequest
 mkSwarmInitRequest =
   SwarmInitRequest
@@ -12656,6 +12721,7 @@ instance ToJSON SwarmInitRequest where
         , maybe mempty ("SubnetSize" .=) (swarmInitRequestSubnetSize x)
         ]
 
+-- | The body of the @SwarmJoin@ operation.
 data SwarmJoinRequest = SwarmJoinRequest
   { -- | Externally reachable address advertised to other nodes. This
     -- can either be an address\/port combination in the form
@@ -12696,7 +12762,7 @@ instance NFData SwarmJoinRequest where
     `seq` rnf (swarmJoinRequestListenAddr x)
     `seq` rnf (swarmJoinRequestRemoteAddrs x)
 
--- | A 'SwarmJoinRequest' with the required fields given and the others 'Nothing'.
+-- | A t'SwarmJoinRequest' with the required fields given and the others 'Nothing'.
 mkSwarmJoinRequest :: Text -> Text -> [Text] -> SwarmJoinRequest
 mkSwarmJoinRequest x1 x2 x3 =
   SwarmJoinRequest
@@ -12768,7 +12834,7 @@ instance NFData SwarmSpec where
     `seq` rnf (swarmSpecRaft x)
     `seq` rnf (swarmSpecTaskDefaults x)
 
--- | A 'SwarmSpec' with every field 'Nothing'.
+-- | A t'SwarmSpec' with every field 'Nothing'.
 mkSwarmSpec :: SwarmSpec
 mkSwarmSpec =
   SwarmSpec
@@ -12848,7 +12914,7 @@ instance NFData SwarmSpecCAConfig where
     `seq` rnf (swarmSpecCAConfigSigningCACert x)
     `seq` rnf (swarmSpecCAConfigSigningCAKey x)
 
--- | A 'SwarmSpecCAConfig' with every field 'Nothing'.
+-- | A t'SwarmSpecCAConfig' with every field 'Nothing'.
 mkSwarmSpecCAConfig :: SwarmSpecCAConfig
 mkSwarmSpecCAConfig =
   SwarmSpecCAConfig
@@ -12888,6 +12954,7 @@ instance ToJSON SwarmSpecCAConfig where
         , maybe mempty ("SigningCAKey" .=) (swarmSpecCAConfigSigningCAKey x)
         ]
 
+-- | An item of the @ExternalCAs@ field of t'SwarmSpecCAConfig'.
 data SwarmSpecCAConfigExternalCAsItem = SwarmSpecCAConfigExternalCAsItem
   { -- | The root CA certificate (in PEM format) this external CA uses
     -- to issue TLS certificates (assumed to be to the current swarm
@@ -12911,7 +12978,7 @@ instance NFData SwarmSpecCAConfigExternalCAsItem where
     `seq` rnf (swarmSpecCAConfigExternalCAsItemProtocol x)
     `seq` rnf (swarmSpecCAConfigExternalCAsItemURL x)
 
--- | A 'SwarmSpecCAConfigExternalCAsItem' with every field 'Nothing'.
+-- | A t'SwarmSpecCAConfigExternalCAsItem' with every field 'Nothing'.
 mkSwarmSpecCAConfigExternalCAsItem :: SwarmSpecCAConfigExternalCAsItem
 mkSwarmSpecCAConfigExternalCAsItem =
   SwarmSpecCAConfigExternalCAsItem
@@ -13001,7 +13068,7 @@ instance NFData SwarmSpecDispatcher where
   rnf x =
     rnf (swarmSpecDispatcherHeartbeatPeriod x)
 
--- | A 'SwarmSpecDispatcher' with every field 'Nothing'.
+-- | A t'SwarmSpecDispatcher' with every field 'Nothing'.
 mkSwarmSpecDispatcher :: SwarmSpecDispatcher
 mkSwarmSpecDispatcher =
   SwarmSpecDispatcher
@@ -13037,7 +13104,7 @@ instance NFData SwarmSpecEncryptionConfig where
   rnf x =
     rnf (swarmSpecEncryptionConfigAutoLockManagers x)
 
--- | A 'SwarmSpecEncryptionConfig' with every field 'Nothing'.
+-- | A t'SwarmSpecEncryptionConfig' with every field 'Nothing'.
 mkSwarmSpecEncryptionConfig :: SwarmSpecEncryptionConfig
 mkSwarmSpecEncryptionConfig =
   SwarmSpecEncryptionConfig
@@ -13073,7 +13140,7 @@ instance NFData SwarmSpecOrchestration where
   rnf x =
     rnf (swarmSpecOrchestrationTaskHistoryRetentionLimit x)
 
--- | A 'SwarmSpecOrchestration' with every field 'Nothing'.
+-- | A t'SwarmSpecOrchestration' with every field 'Nothing'.
 mkSwarmSpecOrchestration :: SwarmSpecOrchestration
 mkSwarmSpecOrchestration =
   SwarmSpecOrchestration
@@ -13130,7 +13197,7 @@ instance NFData SwarmSpecRaft where
     `seq` rnf (swarmSpecRaftLogEntriesForSlowFollowers x)
     `seq` rnf (swarmSpecRaftSnapshotInterval x)
 
--- | A 'SwarmSpecRaft' with every field 'Nothing'.
+-- | A t'SwarmSpecRaft' with every field 'Nothing'.
 mkSwarmSpecRaft :: SwarmSpecRaft
 mkSwarmSpecRaft =
   SwarmSpecRaft
@@ -13185,7 +13252,7 @@ instance NFData SwarmSpecTaskDefaults where
   rnf x =
     rnf (swarmSpecTaskDefaultsLogDriver x)
 
--- | A 'SwarmSpecTaskDefaults' with every field 'Nothing'.
+-- | A t'SwarmSpecTaskDefaults' with every field 'Nothing'.
 mkSwarmSpecTaskDefaults :: SwarmSpecTaskDefaults
 mkSwarmSpecTaskDefaults =
   SwarmSpecTaskDefaults
@@ -13228,7 +13295,7 @@ instance NFData SwarmSpecTaskDefaultsLogDriver where
     rnf (swarmSpecTaskDefaultsLogDriverName x)
     `seq` rnf (swarmSpecTaskDefaultsLogDriverOptions x)
 
--- | A 'SwarmSpecTaskDefaultsLogDriver' with every field 'Nothing'.
+-- | A t'SwarmSpecTaskDefaultsLogDriver' with every field 'Nothing'.
 mkSwarmSpecTaskDefaultsLogDriver :: SwarmSpecTaskDefaultsLogDriver
 mkSwarmSpecTaskDefaultsLogDriver =
   SwarmSpecTaskDefaultsLogDriver
@@ -13256,6 +13323,7 @@ instance ToJSON SwarmSpecTaskDefaultsLogDriver where
         , maybe mempty ("Options" .=) (swarmSpecTaskDefaultsLogDriverOptions x)
         ]
 
+-- | The body of the @SwarmUnlock@ operation.
 data SwarmUnlockRequest = SwarmUnlockRequest
   { -- | The swarm\'s unlock key.
     swarmUnlockRequestUnlockKey :: Maybe Text
@@ -13266,7 +13334,7 @@ instance NFData SwarmUnlockRequest where
   rnf x =
     rnf (swarmUnlockRequestUnlockKey x)
 
--- | A 'SwarmUnlockRequest' with every field 'Nothing'.
+-- | A t'SwarmUnlockRequest' with every field 'Nothing'.
 mkSwarmUnlockRequest :: SwarmUnlockRequest
 mkSwarmUnlockRequest =
   SwarmUnlockRequest
@@ -13290,6 +13358,7 @@ instance ToJSON SwarmUnlockRequest where
         [ maybe mempty ("UnlockKey" .=) (swarmUnlockRequestUnlockKey x)
         ]
 
+-- | An answer of the @SystemAuth@ operation.
 data SystemAuthResponse = SystemAuthResponse
   { -- | An opaque token used to authenticate a user after a successful login
     systemAuthResponseIdentityToken :: Maybe Text
@@ -13303,7 +13372,7 @@ instance NFData SystemAuthResponse where
     rnf (systemAuthResponseIdentityToken x)
     `seq` rnf (systemAuthResponseStatus x)
 
--- | A 'SystemAuthResponse' with the required fields given and the others 'Nothing'.
+-- | A t'SystemAuthResponse' with the required fields given and the others 'Nothing'.
 mkSystemAuthResponse :: Text -> SystemAuthResponse
 mkSystemAuthResponse x1 =
   SystemAuthResponse
@@ -13331,6 +13400,7 @@ instance ToJSON SystemAuthResponse where
         , "Status" .= systemAuthResponseStatus x
         ]
 
+-- | An answer of the @SystemDataUsage@ operation.
 data SystemDataUsageResponse = SystemDataUsageResponse
   { systemDataUsageResponseBuildCache :: Maybe [BuildCache]
   , systemDataUsageResponseContainers :: Maybe [ContainerSummary]
@@ -13348,7 +13418,7 @@ instance NFData SystemDataUsageResponse where
     `seq` rnf (systemDataUsageResponseLayersSize x)
     `seq` rnf (systemDataUsageResponseVolumes x)
 
--- | A 'SystemDataUsageResponse' with every field 'Nothing'.
+-- | A t'SystemDataUsageResponse' with every field 'Nothing'.
 mkSystemDataUsageResponse :: SystemDataUsageResponse
 mkSystemDataUsageResponse =
   SystemDataUsageResponse
@@ -13388,6 +13458,7 @@ instance ToJSON SystemDataUsageResponse where
         , maybe mempty ("Volumes" .=) (systemDataUsageResponseVolumes x)
         ]
 
+-- | The API's @SystemInfo@ definition.
 data SystemInfo = SystemInfo
   { -- | Hardware architecture of the host, as returned by the operating system.
     -- This is equivalent to the output of \`uname -m\` on Linux.
@@ -13703,7 +13774,7 @@ instance NFData SystemInfo where
     `seq` rnf (systemInfoSystemTime x)
     `seq` rnf (systemInfoWarnings x)
 
--- | A 'SystemInfo' with every field 'Nothing'.
+-- | A t'SystemInfo' with every field 'Nothing'.
 mkSystemInfo :: SystemInfo
 mkSystemInfo =
   SystemInfo
@@ -14060,6 +14131,7 @@ instance ToJSON SystemInfoCgroupVersion where
   toJSON = String . systemInfoCgroupVersionToText
   toEncoding = toEncoding . systemInfoCgroupVersionToText
 
+-- | An item of the @DefaultAddressPools@ field of t'SystemInfo'.
 data SystemInfoDefaultAddressPoolsItem = SystemInfoDefaultAddressPoolsItem
   { -- | The network address in CIDR format
     systemInfoDefaultAddressPoolsItemBase :: Maybe Text
@@ -14073,7 +14145,7 @@ instance NFData SystemInfoDefaultAddressPoolsItem where
     rnf (systemInfoDefaultAddressPoolsItemBase x)
     `seq` rnf (systemInfoDefaultAddressPoolsItemSize x)
 
--- | A 'SystemInfoDefaultAddressPoolsItem' with every field 'Nothing'.
+-- | A t'SystemInfoDefaultAddressPoolsItem' with every field 'Nothing'.
 mkSystemInfoDefaultAddressPoolsItem :: SystemInfoDefaultAddressPoolsItem
 mkSystemInfoDefaultAddressPoolsItem =
   SystemInfoDefaultAddressPoolsItem
@@ -14208,7 +14280,7 @@ instance NFData SystemVersion where
     `seq` rnf (systemVersionPlatform x)
     `seq` rnf (systemVersionVersion x)
 
--- | A 'SystemVersion' with every field 'Nothing'.
+-- | A t'SystemVersion' with every field 'Nothing'.
 mkSystemVersion :: SystemVersion
 mkSystemVersion =
   SystemVersion
@@ -14276,6 +14348,7 @@ instance ToJSON SystemVersion where
         , maybe mempty ("Version" .=) (systemVersionVersion x)
         ]
 
+-- | An item of the @Components@ field of t'SystemVersion'.
 data SystemVersionComponentsItem = SystemVersionComponentsItem
   { -- | Key\/value pairs of strings with additional information about the
     -- component. These values are intended for informational purposes
@@ -14297,7 +14370,7 @@ instance NFData SystemVersionComponentsItem where
     `seq` rnf (systemVersionComponentsItemName x)
     `seq` rnf (systemVersionComponentsItemVersion x)
 
--- | A 'SystemVersionComponentsItem' with the required fields given and the others 'Nothing'.
+-- | A t'SystemVersionComponentsItem' with the required fields given and the others 'Nothing'.
 mkSystemVersionComponentsItem :: Text -> Text -> SystemVersionComponentsItem
 mkSystemVersionComponentsItem x1 x2 =
   SystemVersionComponentsItem
@@ -14329,6 +14402,7 @@ instance ToJSON SystemVersionComponentsItem where
         , "Version" .= systemVersionComponentsItemVersion x
         ]
 
+-- | The @Platform@ field of t'SystemVersion'.
 data SystemVersionPlatform = SystemVersionPlatform
   { systemVersionPlatformName :: Text
   }
@@ -14338,7 +14412,7 @@ instance NFData SystemVersionPlatform where
   rnf x =
     rnf (systemVersionPlatformName x)
 
--- | A 'SystemVersionPlatform' with the required fields given and the others 'Nothing'.
+-- | A t'SystemVersionPlatform' with the required fields given and the others 'Nothing'.
 mkSystemVersionPlatform :: Text -> SystemVersionPlatform
 mkSystemVersionPlatform x1 =
   SystemVersionPlatform
@@ -14381,7 +14455,7 @@ instance NFData TLSInfo where
     `seq` rnf (tlsInfoCertIssuerSubject x)
     `seq` rnf (tlsInfoTrustRoot x)
 
--- | A 'TLSInfo' with every field 'Nothing'.
+-- | A t'TLSInfo' with every field 'Nothing'.
 mkTLSInfo :: TLSInfo
 mkTLSInfo =
   TLSInfo
@@ -14413,6 +14487,7 @@ instance ToJSON TLSInfo where
         , maybe mempty ("TrustRoot" .=) (tlsInfoTrustRoot x)
         ]
 
+-- | The API's @Task@ definition.
 data Task = Task
   { taskAssignedGenericResources :: Maybe GenericResources
   , taskCreatedAt :: Maybe Text
@@ -14460,7 +14535,7 @@ instance NFData Task where
     `seq` rnf (taskUpdatedAt x)
     `seq` rnf (taskVersion x)
 
--- | A 'Task' with every field 'Nothing'.
+-- | A t'Task' with every field 'Nothing'.
 mkTask :: Task
 mkTask =
   Task
@@ -14628,7 +14703,7 @@ instance NFData TaskSpec where
     `seq` rnf (taskSpecRestartPolicy x)
     `seq` rnf (taskSpecRuntime x)
 
--- | A 'TaskSpec' with every field 'Nothing'.
+-- | A t'TaskSpec' with every field 'Nothing'.
 mkTaskSpec :: TaskSpec
 mkTaskSpec =
   TaskSpec
@@ -14805,7 +14880,7 @@ instance NFData TaskSpecContainerSpec where
     `seq` rnf (taskSpecContainerSpecUlimits x)
     `seq` rnf (taskSpecContainerSpecUser x)
 
--- | A 'TaskSpecContainerSpec' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpec' with every field 'Nothing'.
 mkTaskSpecContainerSpec :: TaskSpecContainerSpec
 mkTaskSpecContainerSpec =
   TaskSpecContainerSpec
@@ -14933,6 +15008,7 @@ instance ToJSON TaskSpecContainerSpec where
         , maybe mempty ("User" .=) (taskSpecContainerSpecUser x)
         ]
 
+-- | An item of the @Configs@ field of t'TaskSpecContainerSpec'.
 data TaskSpecContainerSpecConfigsItem = TaskSpecContainerSpecConfigsItem
   { -- | ConfigID represents the ID of the specific config that we\'re
     -- referencing.
@@ -14965,7 +15041,7 @@ instance NFData TaskSpecContainerSpecConfigsItem where
     `seq` rnf (taskSpecContainerSpecConfigsItemFile x)
     `seq` rnf (taskSpecContainerSpecConfigsItemRuntime x)
 
--- | A 'TaskSpecContainerSpecConfigsItem' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecConfigsItem' with every field 'Nothing'.
 mkTaskSpecContainerSpecConfigsItem :: TaskSpecContainerSpecConfigsItem
 mkTaskSpecContainerSpecConfigsItem =
   TaskSpecContainerSpecConfigsItem
@@ -15025,7 +15101,7 @@ instance NFData TaskSpecContainerSpecConfigsItemFile where
     `seq` rnf (taskSpecContainerSpecConfigsItemFileName x)
     `seq` rnf (taskSpecContainerSpecConfigsItemFileUID x)
 
--- | A 'TaskSpecContainerSpecConfigsItemFile' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecConfigsItemFile' with every field 'Nothing'.
 mkTaskSpecContainerSpecConfigsItemFile :: TaskSpecContainerSpecConfigsItemFile
 mkTaskSpecContainerSpecConfigsItemFile =
   TaskSpecContainerSpecConfigsItemFile
@@ -15080,7 +15156,7 @@ instance NFData TaskSpecContainerSpecDNSConfig where
     `seq` rnf (taskSpecContainerSpecDNSConfigOptions x)
     `seq` rnf (taskSpecContainerSpecDNSConfigSearch x)
 
--- | A 'TaskSpecContainerSpecDNSConfig' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecDNSConfig' with every field 'Nothing'.
 mkTaskSpecContainerSpecDNSConfig :: TaskSpecContainerSpecDNSConfig
 mkTaskSpecContainerSpecDNSConfig =
   TaskSpecContainerSpecDNSConfig
@@ -15187,7 +15263,7 @@ instance NFData TaskSpecContainerSpecPrivileges where
     `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContext x)
     `seq` rnf (taskSpecContainerSpecPrivilegesSeccomp x)
 
--- | A 'TaskSpecContainerSpecPrivileges' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecPrivileges' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivileges :: TaskSpecContainerSpecPrivileges
 mkTaskSpecContainerSpecPrivileges =
   TaskSpecContainerSpecPrivileges
@@ -15237,7 +15313,7 @@ instance NFData TaskSpecContainerSpecPrivilegesAppArmor where
   rnf x =
     rnf (taskSpecContainerSpecPrivilegesAppArmorMode x)
 
--- | A 'TaskSpecContainerSpecPrivilegesAppArmor' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecPrivilegesAppArmor' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesAppArmor :: TaskSpecContainerSpecPrivilegesAppArmor
 mkTaskSpecContainerSpecPrivilegesAppArmor =
   TaskSpecContainerSpecPrivilegesAppArmor
@@ -15261,6 +15337,7 @@ instance ToJSON TaskSpecContainerSpecPrivilegesAppArmor where
         [ maybe mempty ("Mode" .=) (taskSpecContainerSpecPrivilegesAppArmorMode x)
         ]
 
+-- | The @Mode@ field of t'TaskSpecContainerSpecPrivilegesAppArmor'.
 data TaskSpecContainerSpecPrivilegesAppArmorMode
   = TaskSpecContainerSpecPrivilegesAppArmorModeDefault
   | TaskSpecContainerSpecPrivilegesAppArmorModeDisabled
@@ -15350,7 +15427,7 @@ instance NFData TaskSpecContainerSpecPrivilegesCredentialSpec where
     `seq` rnf (taskSpecContainerSpecPrivilegesCredentialSpecFile x)
     `seq` rnf (taskSpecContainerSpecPrivilegesCredentialSpecRegistry x)
 
--- | A 'TaskSpecContainerSpecPrivilegesCredentialSpec' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecPrivilegesCredentialSpec' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesCredentialSpec :: TaskSpecContainerSpecPrivilegesCredentialSpec
 mkTaskSpecContainerSpecPrivilegesCredentialSpec =
   TaskSpecContainerSpecPrivilegesCredentialSpec
@@ -15405,7 +15482,7 @@ instance NFData TaskSpecContainerSpecPrivilegesSELinuxContext where
     `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContextType x)
     `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContextUser x)
 
--- | A 'TaskSpecContainerSpecPrivilegesSELinuxContext' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecPrivilegesSELinuxContext' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesSELinuxContext :: TaskSpecContainerSpecPrivilegesSELinuxContext
 mkTaskSpecContainerSpecPrivilegesSELinuxContext =
   TaskSpecContainerSpecPrivilegesSELinuxContext
@@ -15458,7 +15535,7 @@ instance NFData TaskSpecContainerSpecPrivilegesSeccomp where
     rnf (taskSpecContainerSpecPrivilegesSeccompMode x)
     `seq` rnf (taskSpecContainerSpecPrivilegesSeccompProfile x)
 
--- | A 'TaskSpecContainerSpecPrivilegesSeccomp' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecPrivilegesSeccomp' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesSeccomp :: TaskSpecContainerSpecPrivilegesSeccomp
 mkTaskSpecContainerSpecPrivilegesSeccomp =
   TaskSpecContainerSpecPrivilegesSeccomp
@@ -15486,6 +15563,7 @@ instance ToJSON TaskSpecContainerSpecPrivilegesSeccomp where
         , maybe mempty ("Profile" .=) (taskSpecContainerSpecPrivilegesSeccompProfile x)
         ]
 
+-- | The @Mode@ field of t'TaskSpecContainerSpecPrivilegesSeccomp'.
 data TaskSpecContainerSpecPrivilegesSeccompMode
   = TaskSpecContainerSpecPrivilegesSeccompModeDefault
   | TaskSpecContainerSpecPrivilegesSeccompModeUnconfined
@@ -15533,6 +15611,7 @@ instance ToJSON TaskSpecContainerSpecPrivilegesSeccompMode where
   toJSON = String . taskSpecContainerSpecPrivilegesSeccompModeToText
   toEncoding = toEncoding . taskSpecContainerSpecPrivilegesSeccompModeToText
 
+-- | An item of the @Secrets@ field of t'TaskSpecContainerSpec'.
 data TaskSpecContainerSpecSecretsItem = TaskSpecContainerSpecSecretsItem
   { -- | File represents a specific target that is backed by a file.
     taskSpecContainerSpecSecretsItemFile :: Maybe TaskSpecContainerSpecSecretsItemFile
@@ -15552,7 +15631,7 @@ instance NFData TaskSpecContainerSpecSecretsItem where
     `seq` rnf (taskSpecContainerSpecSecretsItemSecretID x)
     `seq` rnf (taskSpecContainerSpecSecretsItemSecretName x)
 
--- | A 'TaskSpecContainerSpecSecretsItem' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecSecretsItem' with every field 'Nothing'.
 mkTaskSpecContainerSpecSecretsItem :: TaskSpecContainerSpecSecretsItem
 mkTaskSpecContainerSpecSecretsItem =
   TaskSpecContainerSpecSecretsItem
@@ -15604,7 +15683,7 @@ instance NFData TaskSpecContainerSpecSecretsItemFile where
     `seq` rnf (taskSpecContainerSpecSecretsItemFileName x)
     `seq` rnf (taskSpecContainerSpecSecretsItemFileUID x)
 
--- | A 'TaskSpecContainerSpecSecretsItemFile' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecSecretsItemFile' with every field 'Nothing'.
 mkTaskSpecContainerSpecSecretsItemFile :: TaskSpecContainerSpecSecretsItemFile
 mkTaskSpecContainerSpecSecretsItemFile =
   TaskSpecContainerSpecSecretsItemFile
@@ -15640,6 +15719,7 @@ instance ToJSON TaskSpecContainerSpecSecretsItemFile where
         , maybe mempty ("UID" .=) (taskSpecContainerSpecSecretsItemFileUID x)
         ]
 
+-- | An item of the @Ulimits@ field of t'TaskSpecContainerSpec'.
 data TaskSpecContainerSpecUlimitsItem = TaskSpecContainerSpecUlimitsItem
   { -- | Hard limit
     taskSpecContainerSpecUlimitsItemHard :: Maybe Int
@@ -15656,7 +15736,7 @@ instance NFData TaskSpecContainerSpecUlimitsItem where
     `seq` rnf (taskSpecContainerSpecUlimitsItemName x)
     `seq` rnf (taskSpecContainerSpecUlimitsItemSoft x)
 
--- | A 'TaskSpecContainerSpecUlimitsItem' with every field 'Nothing'.
+-- | A t'TaskSpecContainerSpecUlimitsItem' with every field 'Nothing'.
 mkTaskSpecContainerSpecUlimitsItem :: TaskSpecContainerSpecUlimitsItem
 mkTaskSpecContainerSpecUlimitsItem =
   TaskSpecContainerSpecUlimitsItem
@@ -15702,7 +15782,7 @@ instance NFData TaskSpecLogDriver where
     rnf (taskSpecLogDriverName x)
     `seq` rnf (taskSpecLogDriverOptions x)
 
--- | A 'TaskSpecLogDriver' with every field 'Nothing'.
+-- | A t'TaskSpecLogDriver' with every field 'Nothing'.
 mkTaskSpecLogDriver :: TaskSpecLogDriver
 mkTaskSpecLogDriver =
   TaskSpecLogDriver
@@ -15749,7 +15829,7 @@ instance NFData TaskSpecNetworkAttachmentSpec where
   rnf x =
     rnf (taskSpecNetworkAttachmentSpecContainerID x)
 
--- | A 'TaskSpecNetworkAttachmentSpec' with every field 'Nothing'.
+-- | A t'TaskSpecNetworkAttachmentSpec' with every field 'Nothing'.
 mkTaskSpecNetworkAttachmentSpec :: TaskSpecNetworkAttachmentSpec
 mkTaskSpecNetworkAttachmentSpec =
   TaskSpecNetworkAttachmentSpec
@@ -15773,6 +15853,7 @@ instance ToJSON TaskSpecNetworkAttachmentSpec where
         [ maybe mempty ("ContainerID" .=) (taskSpecNetworkAttachmentSpecContainerID x)
         ]
 
+-- | The @Placement@ field of t'TaskSpec'.
 data TaskSpecPlacement = TaskSpecPlacement
   { -- | An array of constraint expressions to limit the set of nodes where
     -- a task can be scheduled. Constraint expressions can either use a
@@ -15816,7 +15897,7 @@ instance NFData TaskSpecPlacement where
     `seq` rnf (taskSpecPlacementPlatforms x)
     `seq` rnf (taskSpecPlacementPreferences x)
 
--- | A 'TaskSpecPlacement' with every field 'Nothing'.
+-- | A t'TaskSpecPlacement' with every field 'Nothing'.
 mkTaskSpecPlacement :: TaskSpecPlacement
 mkTaskSpecPlacement =
   TaskSpecPlacement
@@ -15852,6 +15933,7 @@ instance ToJSON TaskSpecPlacement where
         , maybe mempty ("Preferences" .=) (taskSpecPlacementPreferences x)
         ]
 
+-- | An item of the @Preferences@ field of t'TaskSpecPlacement'.
 data TaskSpecPlacementPreferencesItem = TaskSpecPlacementPreferencesItem
   { taskSpecPlacementPreferencesItemSpread :: Maybe TaskSpecPlacementPreferencesItemSpread
   }
@@ -15861,7 +15943,7 @@ instance NFData TaskSpecPlacementPreferencesItem where
   rnf x =
     rnf (taskSpecPlacementPreferencesItemSpread x)
 
--- | A 'TaskSpecPlacementPreferencesItem' with every field 'Nothing'.
+-- | A t'TaskSpecPlacementPreferencesItem' with every field 'Nothing'.
 mkTaskSpecPlacementPreferencesItem :: TaskSpecPlacementPreferencesItem
 mkTaskSpecPlacementPreferencesItem =
   TaskSpecPlacementPreferencesItem
@@ -15885,6 +15967,7 @@ instance ToJSON TaskSpecPlacementPreferencesItem where
         [ maybe mempty ("Spread" .=) (taskSpecPlacementPreferencesItemSpread x)
         ]
 
+-- | The @Spread@ field of t'TaskSpecPlacementPreferencesItem'.
 data TaskSpecPlacementPreferencesItemSpread = TaskSpecPlacementPreferencesItemSpread
   { -- | label descriptor, such as \`engine.labels.az\`.
     taskSpecPlacementPreferencesItemSpreadSpreadDescriptor :: Maybe Text
@@ -15895,7 +15978,7 @@ instance NFData TaskSpecPlacementPreferencesItemSpread where
   rnf x =
     rnf (taskSpecPlacementPreferencesItemSpreadSpreadDescriptor x)
 
--- | A 'TaskSpecPlacementPreferencesItemSpread' with every field 'Nothing'.
+-- | A t'TaskSpecPlacementPreferencesItemSpread' with every field 'Nothing'.
 mkTaskSpecPlacementPreferencesItemSpread :: TaskSpecPlacementPreferencesItemSpread
 mkTaskSpecPlacementPreferencesItemSpread =
   TaskSpecPlacementPreferencesItemSpread
@@ -15945,7 +16028,7 @@ instance NFData TaskSpecPluginSpec where
     `seq` rnf (taskSpecPluginSpecPluginPrivilege x)
     `seq` rnf (taskSpecPluginSpecRemote x)
 
--- | A 'TaskSpecPluginSpec' with every field 'Nothing'.
+-- | A t'TaskSpecPluginSpec' with every field 'Nothing'.
 mkTaskSpecPluginSpec :: TaskSpecPluginSpec
 mkTaskSpecPluginSpec =
   TaskSpecPluginSpec
@@ -15996,7 +16079,7 @@ instance NFData TaskSpecResources where
     rnf (taskSpecResourcesLimits x)
     `seq` rnf (taskSpecResourcesReservations x)
 
--- | A 'TaskSpecResources' with every field 'Nothing'.
+-- | A t'TaskSpecResources' with every field 'Nothing'.
 mkTaskSpecResources :: TaskSpecResources
 mkTaskSpecResources =
   TaskSpecResources
@@ -16047,7 +16130,7 @@ instance NFData TaskSpecRestartPolicy where
     `seq` rnf (taskSpecRestartPolicyMaxAttempts x)
     `seq` rnf (taskSpecRestartPolicyWindow x)
 
--- | A 'TaskSpecRestartPolicy' with every field 'Nothing'.
+-- | A t'TaskSpecRestartPolicy' with every field 'Nothing'.
 mkTaskSpecRestartPolicy :: TaskSpecRestartPolicy
 mkTaskSpecRestartPolicy =
   TaskSpecRestartPolicy
@@ -16131,6 +16214,7 @@ instance ToJSON TaskSpecRestartPolicyCondition where
   toJSON = String . taskSpecRestartPolicyConditionToText
   toEncoding = toEncoding . taskSpecRestartPolicyConditionToText
 
+-- | The API's @TaskState@ definition.
 data TaskState
   = TaskStateNew
   | TaskStateAllocated
@@ -16234,7 +16318,7 @@ instance NFData TaskStatus where
     `seq` rnf (taskStatusState x)
     `seq` rnf (taskStatusTimestamp x)
 
--- | A 'TaskStatus' with every field 'Nothing'.
+-- | A t'TaskStatus' with every field 'Nothing'.
 mkTaskStatus :: TaskStatus
 mkTaskStatus =
   TaskStatus
@@ -16278,6 +16362,7 @@ instance ToJSON TaskStatus where
         , maybe mempty ("Timestamp" .=) (taskStatusTimestamp x)
         ]
 
+-- | The API's @ThrottleDevice@ definition.
 data ThrottleDevice = ThrottleDevice
   { -- | Device path
     throttleDevicePath :: Maybe Text
@@ -16291,7 +16376,7 @@ instance NFData ThrottleDevice where
     rnf (throttleDevicePath x)
     `seq` rnf (throttleDeviceRate x)
 
--- | A 'ThrottleDevice' with every field 'Nothing'.
+-- | A t'ThrottleDevice' with every field 'Nothing'.
 mkThrottleDevice :: ThrottleDevice
 mkThrottleDevice =
   ThrottleDevice
@@ -16331,7 +16416,7 @@ instance NFData Topology where
   rnf x =
     rnf (topologySegments x)
 
--- | A 'Topology' with every field 'Nothing'.
+-- | A t'Topology' with every field 'Nothing'.
 mkTopology :: Topology
 mkTopology =
   Topology
@@ -16355,6 +16440,7 @@ instance ToJSON Topology where
         [ maybe mempty ("Segments" .=) (topologySegments x)
         ]
 
+-- | An answer of the @SwarmUnlockkey@ operation.
 data UnlockKeyResponse = UnlockKeyResponse
   { -- | The swarm\'s unlock key.
     unlockKeyResponseUnlockKey :: Maybe Text
@@ -16365,7 +16451,7 @@ instance NFData UnlockKeyResponse where
   rnf x =
     rnf (unlockKeyResponseUnlockKey x)
 
--- | A 'UnlockKeyResponse' with every field 'Nothing'.
+-- | A t'UnlockKeyResponse' with every field 'Nothing'.
 mkUnlockKeyResponse :: UnlockKeyResponse
 mkUnlockKeyResponse =
   UnlockKeyResponse
@@ -16389,6 +16475,7 @@ instance ToJSON UnlockKeyResponse where
         [ maybe mempty ("UnlockKey" .=) (unlockKeyResponseUnlockKey x)
         ]
 
+-- | The API's @Volume@ definition.
 data Volume = Volume
   { volumeClusterVolume :: Maybe ClusterVolume
   , -- | Date\/Time the volume was created.
@@ -16432,7 +16519,7 @@ instance NFData Volume where
     `seq` rnf (volumeStatus x)
     `seq` rnf (volumeUsageData x)
 
--- | A 'Volume' with the required fields given and the others 'Nothing'.
+-- | A t'Volume' with the required fields given and the others 'Nothing'.
 mkVolume :: Text -> Map Text Text -> Text -> VolumeName -> Map Text Text -> VolumeScope -> Volume
 mkVolume x1 x2 x3 x4 x5 x6 =
   Volume
@@ -16515,7 +16602,7 @@ instance NFData VolumeCreateOptions where
     `seq` rnf (volumeCreateOptionsLabels x)
     `seq` rnf (volumeCreateOptionsName x)
 
--- | A 'VolumeCreateOptions' with every field 'Nothing'.
+-- | A t'VolumeCreateOptions' with every field 'Nothing'.
 mkVolumeCreateOptions :: VolumeCreateOptions
 mkVolumeCreateOptions =
   VolumeCreateOptions
@@ -16569,7 +16656,7 @@ instance NFData VolumeListResponse where
     rnf (volumeListResponseVolumes x)
     `seq` rnf (volumeListResponseWarnings x)
 
--- | A 'VolumeListResponse' with every field 'Nothing'.
+-- | A t'VolumeListResponse' with every field 'Nothing'.
 mkVolumeListResponse :: VolumeListResponse
 mkVolumeListResponse =
   VolumeListResponse
@@ -16621,6 +16708,7 @@ instance NFData VolumeName where
 instance Hashable VolumeName where
   hashWithSalt salt (VolumeName t) = hashWithSalt salt t
 
+-- | An answer of the @VolumePrune@ operation.
 data VolumePruneResponse = VolumePruneResponse
   { -- | Disk space reclaimed in bytes
     volumePruneResponseSpaceReclaimed :: Maybe Int64
@@ -16634,7 +16722,7 @@ instance NFData VolumePruneResponse where
     rnf (volumePruneResponseSpaceReclaimed x)
     `seq` rnf (volumePruneResponseVolumesDeleted x)
 
--- | A 'VolumePruneResponse' with every field 'Nothing'.
+-- | A t'VolumePruneResponse' with every field 'Nothing'.
 mkVolumePruneResponse :: VolumePruneResponse
 mkVolumePruneResponse =
   VolumePruneResponse
@@ -16718,7 +16806,7 @@ instance NFData VolumeUpdateRequest where
   rnf x =
     rnf (volumeUpdateRequestSpec x)
 
--- | A 'VolumeUpdateRequest' with every field 'Nothing'.
+-- | A t'VolumeUpdateRequest' with every field 'Nothing'.
 mkVolumeUpdateRequest :: VolumeUpdateRequest
 mkVolumeUpdateRequest =
   VolumeUpdateRequest
@@ -16761,7 +16849,7 @@ instance NFData VolumeUsageData where
     rnf (volumeUsageDataRefCount x)
     `seq` rnf (volumeUsageDataSize x)
 
--- | A 'VolumeUsageData' with the required fields given and the others 'Nothing'.
+-- | A t'VolumeUsageData' with the required fields given and the others 'Nothing'.
 mkVolumeUsageData :: Int64 -> Int64 -> VolumeUsageData
 mkVolumeUsageData x1 x2 =
   VolumeUsageData

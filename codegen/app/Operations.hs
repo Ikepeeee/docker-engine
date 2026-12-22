@@ -244,9 +244,9 @@ paramsName o = opId o <> "Params"
 renderOp :: Op -> [Text]
 renderOp o =
   paramsDecl
-    <> (if isJust (opDoc o) then haddock "" (opDoc o) <> ["--", "-- " <> route] else ["-- | " <> route])
+    <> (if isJust (opDoc o) then haddock "" (Prose <$> opDoc o) <> ["--", "-- " <> route] else ["-- | " <> route])
     <> [funName o <> " ::", "  Client ->"]
-    <> concat [haddock "  " (Just (n <> ": " <> fromMaybe "" d)) <> ["  " <> fromMaybe "Text" t <> " ->"] | (n, d, t) <- opPathArgs o]
+    <> concat [haddock "  " (Just (Prose (n <> ": " <> fromMaybe "" d))) <> ["  " <> fromMaybe "Text" t <> " ->"] | (n, d, t) <- opPathArgs o]
     <> maybe [] bodyArg (opBody o)
     <> ["  " <> paramsName o <> " ->"]
     <> resultTy
@@ -283,10 +283,10 @@ renderOp o =
     paramsDecl =
       renderRecord
         (paramsName o)
-        (Just ("The query and header parameters of '" <> funName o <> "'." <> if hasParams then "" else " It has none in this version of the API: it is here so that one added later is no breaking change."))
+        (Just (Markup ("The query and header parameters of '" <> funName o <> "'." <> if hasParams then "" else " It has none in this version of the API: it is here so that one added later is no breaking change.")))
         (map paramField (opParams o))
     bodyArg b =
-      haddock "  " (bodyDoc b)
+      haddock "  " (Prose <$> bodyDoc b)
         <> ["  " <> (if bodyRequired b then id else ("Maybe " <>) . paren) (maybe "Body" renderTy (bodyTy b)) <> " ->"]
     paren t = if " " `T.isInfixOf` t then "(" <> t <> ")" else t
     bodyExpr b =
