@@ -205,10 +205,11 @@ give a manager that has it to `clientWithManager`: `clientFromEnv` refuses
 This is a maintained fork of [docker-hs](https://github.com/denibertovic/docker-hs)
 (the `docker` package on Hackage), which has had no release since 2022 and
 speaks an API version that current Docker rejects. `Docker.Engine` is new.
-The fork's original hand-written API, `Docker.Client`, is still included,
-updated to build with current GHC and to speak API v1.44. The aim is to hand
-the work back as the `docker` package once its maintenance can be taken
-over.
+The fork's original hand-written API, `Docker.Client`, is the separate
+[docker-engine-legacy](https://github.com/Ikepeeee/docker-engine/tree/master/legacy)
+package, updated to build with current GHC and to speak API v1.44, for code
+that uses it. The aim is to hand the work back as the `docker` package once
+its maintenance can be taken over.
 
 ## Documentation
 

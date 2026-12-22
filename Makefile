@@ -34,7 +34,7 @@ test-integration:
 ## Cut new release
 release:
 	@stack build --haddock
-	@stack sdist .
+	@stack sdist . legacy
 	@echo "\n\nDone. Now run: \n\nstack upload <path_to_tarball>\n"
 	@echo "\nAnd: \n\ngit tag ${VERSION} && git push --tags\n"
 

@@ -2,4 +2,5 @@ snapshot: lts-24.58
 packages:
 - '.'
 - codegen
+- legacy
 extra-deps: []
