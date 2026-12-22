@@ -4,7 +4,8 @@
 -- written, how streams and JSON are read, and the environment.
 module Offline (offlineTests) where
 
-import           Control.Exception      (displayException, try)
+import           Control.DeepSeq        (force)
+import           Control.Exception      (ErrorCall (..), displayException, evaluate, try)
 import qualified Data.Aeson             as JSON
 import           Data.ByteString        (ByteString)
 import qualified Data.ByteString        as B
@@ -12,7 +13,9 @@ import qualified Data.ByteString.Base64.URL as B64URL
 import qualified Data.ByteString.Char8  as BC
 import           Data.Functor.Identity  (runIdentity)
 import           Data.IORef             (atomicModifyIORef', newIORef)
+import           Data.Hashable          (hash)
 import qualified Data.Map.Strict        as Map
+import qualified Data.Set               as Set
 import           Data.Text              (Text)
 import qualified Data.List              as L
 import           Network.HTTP.Client    (path, queryString, requestHeaders)
@@ -42,6 +45,10 @@ frame stream payload =
   where
     size = B.length payload
     byte s = fromIntegral (size `div` (2 ^ (s :: Int)) `mod` 256)
+
+-- | The value 'JSON.toEncoding' writes is the one 'JSON.toJSON' builds.
+sameEncoding :: (JSON.ToJSON a) => a -> Assertion
+sameEncoding x = JSON.decode (JSON.encode x) @?= Just (JSON.toJSON x)
 
 failsToDecode :: IO a -> Assertion
 failsToDecode act = do
@@ -138,6 +145,39 @@ offlineTests =
             assertBool "no Id fails" (isLeft (JSON.eitherDecodeStrict "{}" :: Either String ContainerSummary))
         , testCase "an absent optional field is left out" $
             JSON.encode (mkRestartPolicy {restartPolicyMaximumRetryCount = Just 3}) @?= "{\"MaximumRetryCount\":3}"
+        , testCase "toEncoding writes what toJSON does" $ do
+            let request =
+                  mkContainerCreateRequest
+                    { containerCreateRequestImage = Just "alpine"
+                    , containerCreateRequestCmd = Just ["echo", "hi"]
+                    , containerCreateRequestLabels = Just (Map.fromList [("a", "1")])
+                    , containerCreateRequestHostConfig =
+                        Just
+                          mkHostConfig
+                            { hostConfigBinds = Just ["/a:/b"]
+                            , hostConfigRestartPolicy =
+                                Just mkRestartPolicy {restartPolicyName = Just RestartPolicyNameAlways}
+                            }
+                    }
+            sameEncoding request
+            sameEncoding mkContainerCreateRequest
+            sameEncoding (RestartPolicyNameOther "sometimes")
+            sameEncoding ("abc" :: ContainerId)
+        , testCase "a decoded value encodes back to itself" $ do
+            let summary = "{\"Id\":\"c1\",\"Names\":[\"/a\"],\"Image\":\"alpine\",\"ImageID\":\"sha256:1\",\"Created\":1,\"State\":\"exited\",\"Status\":\"Exited (0)\",\"Labels\":{\"k\":\"v\"}}"
+            case JSON.eitherDecodeStrict summary :: Either String ContainerSummary of
+              Left e -> assertFailure e
+              Right x -> JSON.eitherDecode (JSON.encode x) @?= Right x
+        , testCase "an enum orders and hashes as it compares" $ do
+            compare (RestartPolicyNameOther "always") RestartPolicyNameAlways @?= EQ
+            hash (RestartPolicyNameOther "always") @?= hash RestartPolicyNameAlways
+            Set.size (Set.fromList [RestartPolicyNameAlways, RestartPolicyNameOther "always", RestartPolicyNameNo]) @?= 2
+            compare ("a" :: ContainerId) "b" @?= LT
+        , testCase "a value is forced to the end" $ do
+            r <- try (evaluate (force mkRestartPolicy {restartPolicyMaximumRetryCount = Just (error "deep")}))
+            case r of
+              Left (ErrorCall msg) -> msg @?= "deep"
+              Right _ -> assertFailure "it was not forced"
         ]
     , testGroup
         "requests"

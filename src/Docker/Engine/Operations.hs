@@ -21,6 +21,7 @@
 -- written.
 module Docker.Engine.Operations where
 
+import Control.DeepSeq (NFData (..))
 import Data.Aeson (Value)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
@@ -52,7 +53,13 @@ data BuildPruneParams = BuildPruneParams
     -- - \`private\`
     buildPruneParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData BuildPruneParams where
+  rnf x =
+    rnf (buildPruneParamsKeepStorage x)
+    `seq` rnf (buildPruneParamsAll x)
+    `seq` rnf (buildPruneParamsFilters x)
 
 -- | A 'BuildPruneParams' with every field 'Nothing'.
 mkBuildPruneParams :: BuildPruneParams
@@ -87,7 +94,10 @@ buildPrune client params =
 
 -- | The query and header parameters of \'configCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ConfigCreateParams = ConfigCreateParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ConfigCreateParams where
+  rnf ConfigCreateParams = ()
 
 -- | The 'ConfigCreateParams', which has no fields yet.
 mkConfigCreateParams :: ConfigCreateParams
@@ -113,7 +123,10 @@ configCreate client body _params =
 
 -- | The query and header parameters of \'configDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ConfigDeleteParams = ConfigDeleteParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ConfigDeleteParams where
+  rnf ConfigDeleteParams = ()
 
 -- | The 'ConfigDeleteParams', which has no fields yet.
 mkConfigDeleteParams :: ConfigDeleteParams
@@ -140,7 +153,10 @@ configDelete client p1 _params =
 
 -- | The query and header parameters of \'configInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ConfigInspectParams = ConfigInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ConfigInspectParams where
+  rnf ConfigInspectParams = ()
 
 -- | The 'ConfigInspectParams', which has no fields yet.
 mkConfigInspectParams :: ConfigInspectParams
@@ -177,7 +193,11 @@ data ConfigListParams = ConfigListParams
     -- - \`name=\<config name>\`
     configListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ConfigListParams where
+  rnf x =
+    rnf (configListParamsFilters x)
 
 -- | A 'ConfigListParams' with every field 'Nothing'.
 mkConfigListParams :: ConfigListParams
@@ -212,7 +232,11 @@ data ConfigUpdateParams = ConfigUpdateParams
     -- required to avoid conflicting writes.
     configUpdateParamsVersion :: Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ConfigUpdateParams where
+  rnf x =
+    rnf (configUpdateParamsVersion x)
 
 -- | A 'ConfigUpdateParams' with the required fields given and the others 'Nothing'.
 mkConfigUpdateParams :: Int64 -> ConfigUpdateParams
@@ -252,7 +276,11 @@ data ContainerArchiveParams = ContainerArchiveParams
   { -- | Resource in the container’s filesystem to archive.
     containerArchiveParamsPath :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerArchiveParams where
+  rnf x =
+    rnf (containerArchiveParamsPath x)
 
 -- | A 'ContainerArchiveParams' with the required fields given and the others 'Nothing'.
 mkContainerArchiveParams :: Text -> ContainerArchiveParams
@@ -293,7 +321,11 @@ data ContainerArchiveInfoParams = ContainerArchiveInfoParams
   { -- | Resource in the container’s filesystem to archive.
     containerArchiveInfoParamsPath :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerArchiveInfoParams where
+  rnf x =
+    rnf (containerArchiveInfoParamsPath x)
 
 -- | A 'ContainerArchiveInfoParams' with the required fields given and the others 'Nothing'.
 mkContainerArchiveInfoParams :: Text -> ContainerArchiveInfoParams
@@ -353,7 +385,16 @@ data ContainerAttachParams = ContainerAttachParams
   , -- | Attach to \`stderr\`
     containerAttachParamsStderr :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerAttachParams where
+  rnf x =
+    rnf (containerAttachParamsDetachKeys x)
+    `seq` rnf (containerAttachParamsLogs x)
+    `seq` rnf (containerAttachParamsStream x)
+    `seq` rnf (containerAttachParamsStdin x)
+    `seq` rnf (containerAttachParamsStdout x)
+    `seq` rnf (containerAttachParamsStderr x)
 
 -- | A 'ContainerAttachParams' with every field 'Nothing'.
 mkContainerAttachParams :: ContainerAttachParams
@@ -494,7 +535,10 @@ containerAttach client p1 params k =
 
 -- | The query and header parameters of \'containerChanges\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ContainerChangesParams = ContainerChangesParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerChangesParams where
+  rnf ContainerChangesParams = ()
 
 -- | The 'ContainerChangesParams', which has no fields yet.
 mkContainerChangesParams :: ContainerChangesParams
@@ -549,7 +593,12 @@ data ContainerCreateParams = ContainerCreateParams
     --              specific platform was requested
     containerCreateParamsPlatform :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerCreateParams where
+  rnf x =
+    rnf (containerCreateParamsName x)
+    `seq` rnf (containerCreateParamsPlatform x)
 
 -- | A 'ContainerCreateParams' with every field 'Nothing'.
 mkContainerCreateParams :: ContainerCreateParams
@@ -591,7 +640,13 @@ data ContainerDeleteParams = ContainerDeleteParams
   , -- | Remove the specified link associated with the container.
     containerDeleteParamsLink :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerDeleteParams where
+  rnf x =
+    rnf (containerDeleteParamsRemoveVolumes x)
+    `seq` rnf (containerDeleteParamsForce x)
+    `seq` rnf (containerDeleteParamsLink x)
 
 -- | A 'ContainerDeleteParams' with every field 'Nothing'.
 mkContainerDeleteParams :: ContainerDeleteParams
@@ -628,7 +683,10 @@ containerDelete client p1 params =
 
 -- | The query and header parameters of \'containerExec\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ContainerExecParams = ContainerExecParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerExecParams where
+  rnf ContainerExecParams = ()
 
 -- | The 'ContainerExecParams', which has no fields yet.
 mkContainerExecParams :: ContainerExecParams
@@ -659,7 +717,10 @@ containerExec client p1 body _params =
 
 -- | The query and header parameters of \'containerExport\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ContainerExportParams = ContainerExportParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerExportParams where
+  rnf ContainerExportParams = ()
 
 -- | The 'ContainerExportParams', which has no fields yet.
 mkContainerExportParams :: ContainerExportParams
@@ -694,7 +755,11 @@ data ContainerInspectParams = ContainerInspectParams
   { -- | Return the size of container as fields \`SizeRw\` and \`SizeRootFs\`
     containerInspectParamsSize :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerInspectParams where
+  rnf x =
+    rnf (containerInspectParamsSize x)
 
 -- | A 'ContainerInspectParams' with every field 'Nothing'.
 mkContainerInspectParams :: ContainerInspectParams
@@ -732,7 +797,11 @@ data ContainerKillParams = ContainerKillParams
   { -- | Signal to send to the container as an integer or string (e.g. \`SIGINT\`).
     containerKillParamsSignal :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerKillParams where
+  rnf x =
+    rnf (containerKillParamsSignal x)
 
 -- | A 'ContainerKillParams' with every field 'Nothing'.
 mkContainerKillParams :: ContainerKillParams
@@ -798,7 +867,14 @@ data ContainerListParams = ContainerListParams
     -- - \`volume\`=(\`\<volume name>\` or \`\<mount point destination>\`)
     containerListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerListParams where
+  rnf x =
+    rnf (containerListParamsAll x)
+    `seq` rnf (containerListParamsLimit x)
+    `seq` rnf (containerListParamsSize x)
+    `seq` rnf (containerListParamsFilters x)
 
 -- | A 'ContainerListParams' with every field 'Nothing'.
 mkContainerListParams :: ContainerListParams
@@ -858,7 +934,17 @@ data ContainerLogsParams = ContainerLogsParams
     -- Specify as an integer or \`all\` to output all log lines.
     containerLogsParamsTail :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerLogsParams where
+  rnf x =
+    rnf (containerLogsParamsFollow x)
+    `seq` rnf (containerLogsParamsStdout x)
+    `seq` rnf (containerLogsParamsStderr x)
+    `seq` rnf (containerLogsParamsSince x)
+    `seq` rnf (containerLogsParamsUntil x)
+    `seq` rnf (containerLogsParamsTimestamps x)
+    `seq` rnf (containerLogsParamsTail x)
 
 -- | A 'ContainerLogsParams' with every field 'Nothing'.
 mkContainerLogsParams :: ContainerLogsParams
@@ -911,7 +997,10 @@ containerLogs client p1 params k =
 
 -- | The query and header parameters of \'containerPause\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ContainerPauseParams = ContainerPauseParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerPauseParams where
+  rnf ContainerPauseParams = ()
 
 -- | The 'ContainerPauseParams', which has no fields yet.
 mkContainerPauseParams :: ContainerPauseParams
@@ -952,7 +1041,11 @@ data ContainerPruneParams = ContainerPruneParams
     -- - \`label\` (\`label=\<key>\`, \`label=\<key>=\<value>\`, \`label!=\<key>\`, or \`label!=\<key>=\<value>\`) Prune containers with (or without, in case \`label!=...\` is used) the specified labels.
     containerPruneParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerPruneParams where
+  rnf x =
+    rnf (containerPruneParamsFilters x)
 
 -- | A 'ContainerPruneParams' with every field 'Nothing'.
 mkContainerPruneParams :: ContainerPruneParams
@@ -986,7 +1079,11 @@ data ContainerRenameParams = ContainerRenameParams
   { -- | New name for the container
     containerRenameParamsName :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerRenameParams where
+  rnf x =
+    rnf (containerRenameParamsName x)
 
 -- | A 'ContainerRenameParams' with the required fields given and the others 'Nothing'.
 mkContainerRenameParams :: Text -> ContainerRenameParams
@@ -1024,7 +1121,12 @@ data ContainerResizeParams = ContainerResizeParams
   , -- | Width of the TTY session in characters
     containerResizeParamsWidth :: Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerResizeParams where
+  rnf x =
+    rnf (containerResizeParamsHeight x)
+    `seq` rnf (containerResizeParamsWidth x)
 
 -- | A 'ContainerResizeParams' with the required fields given and the others 'Nothing'.
 mkContainerResizeParams :: Int -> Int -> ContainerResizeParams
@@ -1066,7 +1168,12 @@ data ContainerRestartParams = ContainerRestartParams
   , -- | Number of seconds to wait before killing the container
     containerRestartParamsTimeout :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerRestartParams where
+  rnf x =
+    rnf (containerRestartParamsSignal x)
+    `seq` rnf (containerRestartParamsTimeout x)
 
 -- | A 'ContainerRestartParams' with every field 'Nothing'.
 mkContainerRestartParams :: ContainerRestartParams
@@ -1106,7 +1213,11 @@ data ContainerStartParams = ContainerStartParams
     -- of: \`a-z\`, \`\@\`, \`^\`, \`[\`, \`,\` or \`_\`.
     containerStartParamsDetachKeys :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerStartParams where
+  rnf x =
+    rnf (containerStartParamsDetachKeys x)
 
 -- | A 'ContainerStartParams' with every field 'Nothing'.
 mkContainerStartParams :: ContainerStartParams
@@ -1146,7 +1257,12 @@ data ContainerStatsParams = ContainerStatsParams
     -- with \`stream=false\`.
     containerStatsParamsOneShot :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerStatsParams where
+  rnf x =
+    rnf (containerStatsParamsStream x)
+    `seq` rnf (containerStatsParamsOneShot x)
 
 -- | A 'ContainerStatsParams' with every field 'Nothing'.
 mkContainerStatsParams :: ContainerStatsParams
@@ -1217,7 +1333,12 @@ data ContainerStopParams = ContainerStopParams
   , -- | Number of seconds to wait before killing the container
     containerStopParamsTimeout :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerStopParams where
+  rnf x =
+    rnf (containerStopParamsSignal x)
+    `seq` rnf (containerStopParamsTimeout x)
 
 -- | A 'ContainerStopParams' with every field 'Nothing'.
 mkContainerStopParams :: ContainerStopParams
@@ -1255,7 +1376,11 @@ data ContainerTopParams = ContainerTopParams
   { -- | The arguments to pass to \`ps\`. For example, \`aux\`
     containerTopParamsPsArgs :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerTopParams where
+  rnf x =
+    rnf (containerTopParamsPsArgs x)
 
 -- | A 'ContainerTopParams' with every field 'Nothing'.
 mkContainerTopParams :: ContainerTopParams
@@ -1291,7 +1416,10 @@ containerTop client p1 params =
 
 -- | The query and header parameters of \'containerUnpause\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ContainerUnpauseParams = ContainerUnpauseParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerUnpauseParams where
+  rnf ContainerUnpauseParams = ()
 
 -- | The 'ContainerUnpauseParams', which has no fields yet.
 mkContainerUnpauseParams :: ContainerUnpauseParams
@@ -1320,7 +1448,10 @@ containerUnpause client p1 _params =
 
 -- | The query and header parameters of \'containerUpdate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ContainerUpdateParams = ContainerUpdateParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerUpdateParams where
+  rnf ContainerUpdateParams = ()
 
 -- | The 'ContainerUpdateParams', which has no fields yet.
 mkContainerUpdateParams :: ContainerUpdateParams
@@ -1356,7 +1487,11 @@ data ContainerWaitParams = ContainerWaitParams
     -- Defaults to \`not-running\` if omitted or empty.
     containerWaitParamsCondition :: Maybe ContainerWaitCondition
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerWaitParams where
+  rnf x =
+    rnf (containerWaitParamsCondition x)
 
 -- | A 'ContainerWaitParams' with every field 'Nothing'.
 mkContainerWaitParams :: ContainerWaitParams
@@ -1391,7 +1526,10 @@ containerWait client p1 params =
 
 -- | The query and header parameters of \'distributionInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data DistributionInspectParams = DistributionInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData DistributionInspectParams where
+  rnf DistributionInspectParams = ()
 
 -- | The 'DistributionInspectParams', which has no fields yet.
 mkDistributionInspectParams :: DistributionInspectParams
@@ -1420,7 +1558,10 @@ distributionInspect client p1 _params =
 
 -- | The query and header parameters of \'execInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ExecInspectParams = ExecInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ExecInspectParams where
+  rnf ExecInspectParams = ()
 
 -- | The 'ExecInspectParams', which has no fields yet.
 mkExecInspectParams :: ExecInspectParams
@@ -1454,7 +1595,12 @@ data ExecResizeParams = ExecResizeParams
   , -- | Width of the TTY session in characters
     execResizeParamsWidth :: Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ExecResizeParams where
+  rnf x =
+    rnf (execResizeParamsHeight x)
+    `seq` rnf (execResizeParamsWidth x)
 
 -- | A 'ExecResizeParams' with the required fields given and the others 'Nothing'.
 mkExecResizeParams :: Int -> Int -> ExecResizeParams
@@ -1492,7 +1638,10 @@ execResize client p1 params =
 
 -- | The query and header parameters of \'execStart\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ExecStartParams = ExecStartParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ExecStartParams where
+  rnf ExecStartParams = ()
 
 -- | The 'ExecStartParams', which has no fields yet.
 mkExecStartParams :: ExecStartParams
@@ -1531,7 +1680,11 @@ data GetPluginPrivilegesParams = GetPluginPrivilegesParams
     -- default if omitted.
     getPluginPrivilegesParamsRemote :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData GetPluginPrivilegesParams where
+  rnf x =
+    rnf (getPluginPrivilegesParamsRemote x)
 
 -- | A 'GetPluginPrivilegesParams' with the required fields given and the others 'Nothing'.
 mkGetPluginPrivilegesParams :: Text -> GetPluginPrivilegesParams
@@ -1653,7 +1806,37 @@ data ImageBuildParams = ImageBuildParams
     -- - \`2\` is [BuildKit](https:\/\/github.com\/moby\/buildkit)
     imageBuildParamsVersion :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageBuildParams where
+  rnf x =
+    rnf (imageBuildParamsDockerfile x)
+    `seq` rnf (imageBuildParamsTag x)
+    `seq` rnf (imageBuildParamsExtraHosts x)
+    `seq` rnf (imageBuildParamsRemote x)
+    `seq` rnf (imageBuildParamsQuiet x)
+    `seq` rnf (imageBuildParamsNoCache x)
+    `seq` rnf (imageBuildParamsCacheFrom x)
+    `seq` rnf (imageBuildParamsPull x)
+    `seq` rnf (imageBuildParamsRm x)
+    `seq` rnf (imageBuildParamsForceRm x)
+    `seq` rnf (imageBuildParamsMemory x)
+    `seq` rnf (imageBuildParamsMemSwap x)
+    `seq` rnf (imageBuildParamsCpuShares x)
+    `seq` rnf (imageBuildParamsCpusetCpus x)
+    `seq` rnf (imageBuildParamsCpuPeriod x)
+    `seq` rnf (imageBuildParamsCpuQuota x)
+    `seq` rnf (imageBuildParamsBuildArgs x)
+    `seq` rnf (imageBuildParamsShmSize x)
+    `seq` rnf (imageBuildParamsSquash x)
+    `seq` rnf (imageBuildParamsLabels x)
+    `seq` rnf (imageBuildParamsNetworkMode x)
+    `seq` rnf (imageBuildParamsContentType x)
+    `seq` rnf (imageBuildParamsXRegistryConfig x)
+    `seq` rnf (imageBuildParamsPlatform x)
+    `seq` rnf (imageBuildParamsTarget x)
+    `seq` rnf (imageBuildParamsOutputs x)
+    `seq` rnf (imageBuildParamsVersion x)
 
 -- | A 'ImageBuildParams' with every field 'Nothing'.
 mkImageBuildParams :: ImageBuildParams
@@ -1766,7 +1949,17 @@ data ImageCommitParams = ImageCommitParams
   , -- | \`Dockerfile\` instructions to apply while committing
     imageCommitParamsChanges :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageCommitParams where
+  rnf x =
+    rnf (imageCommitParamsContainer x)
+    `seq` rnf (imageCommitParamsRepo x)
+    `seq` rnf (imageCommitParamsTag x)
+    `seq` rnf (imageCommitParamsComment x)
+    `seq` rnf (imageCommitParamsAuthor x)
+    `seq` rnf (imageCommitParamsPause x)
+    `seq` rnf (imageCommitParamsChanges x)
 
 -- | A 'ImageCommitParams' with every field 'Nothing'.
 mkImageCommitParams :: ImageCommitParams
@@ -1851,7 +2044,18 @@ data ImageCreateParams = ImageCreateParams
     -- for the imported image.
     imageCreateParamsPlatform :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageCreateParams where
+  rnf x =
+    rnf (imageCreateParamsFromImage x)
+    `seq` rnf (imageCreateParamsFromSrc x)
+    `seq` rnf (imageCreateParamsRepo x)
+    `seq` rnf (imageCreateParamsTag x)
+    `seq` rnf (imageCreateParamsMessage x)
+    `seq` rnf (imageCreateParamsXRegistryAuth x)
+    `seq` rnf (imageCreateParamsChanges x)
+    `seq` rnf (imageCreateParamsPlatform x)
 
 -- | A 'ImageCreateParams' with every field 'Nothing'.
 mkImageCreateParams :: ImageCreateParams
@@ -1910,7 +2114,12 @@ data ImageDeleteParams = ImageDeleteParams
   , -- | Do not delete untagged parent images
     imageDeleteParamsNoPrune :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageDeleteParams where
+  rnf x =
+    rnf (imageDeleteParamsForce x)
+    `seq` rnf (imageDeleteParamsNoPrune x)
 
 -- | A 'ImageDeleteParams' with every field 'Nothing'.
 mkImageDeleteParams :: ImageDeleteParams
@@ -1951,7 +2160,10 @@ imageDelete client p1 params =
 
 -- | The query and header parameters of \'imageGet\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ImageGetParams = ImageGetParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageGetParams where
+  rnf ImageGetParams = ()
 
 -- | The 'ImageGetParams', which has no fields yet.
 mkImageGetParams :: ImageGetParams
@@ -2004,7 +2216,11 @@ data ImageGetAllParams = ImageGetAllParams
   { -- | Image names to filter by. Repeat the parameter for multiple images.
     imageGetAllParamsNames :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageGetAllParams where
+  rnf x =
+    rnf (imageGetAllParamsNames x)
 
 -- | A 'ImageGetAllParams' with every field 'Nothing'.
 mkImageGetAllParams :: ImageGetAllParams
@@ -2049,7 +2265,10 @@ imageGetAll client params k =
 
 -- | The query and header parameters of \'imageHistory\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ImageHistoryParams = ImageHistoryParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageHistoryParams where
+  rnf ImageHistoryParams = ()
 
 -- | The 'ImageHistoryParams', which has no fields yet.
 mkImageHistoryParams :: ImageHistoryParams
@@ -2078,7 +2297,10 @@ imageHistory client p1 _params =
 
 -- | The query and header parameters of \'imageInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ImageInspectParams = ImageInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageInspectParams where
+  rnf ImageInspectParams = ()
 
 -- | The 'ImageInspectParams', which has no fields yet.
 mkImageInspectParams :: ImageInspectParams
@@ -2126,7 +2348,14 @@ data ImageListParams = ImageListParams
   , -- | Show digest information as a \`RepoDigests\` field on each image.
     imageListParamsDigests :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageListParams where
+  rnf x =
+    rnf (imageListParamsAll x)
+    `seq` rnf (imageListParamsFilters x)
+    `seq` rnf (imageListParamsSharedSize x)
+    `seq` rnf (imageListParamsDigests x)
 
 -- | A 'ImageListParams' with every field 'Nothing'.
 mkImageListParams :: ImageListParams
@@ -2168,7 +2397,11 @@ data ImageLoadParams = ImageLoadParams
   { -- | Suppress progress details during load.
     imageLoadParamsQuiet :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageLoadParams where
+  rnf x =
+    rnf (imageLoadParamsQuiet x)
 
 -- | A 'ImageLoadParams' with every field 'Nothing'.
 mkImageLoadParams :: ImageLoadParams
@@ -2217,7 +2450,11 @@ data ImagePruneParams = ImagePruneParams
     -- - \`label\` (\`label=\<key>\`, \`label=\<key>=\<value>\`, \`label!=\<key>\`, or \`label!=\<key>=\<value>\`) Prune images with (or without, in case \`label!=...\` is used) the specified labels.
     imagePruneParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImagePruneParams where
+  rnf x =
+    rnf (imagePruneParamsFilters x)
 
 -- | A 'ImagePruneParams' with every field 'Nothing'.
 mkImagePruneParams :: ImagePruneParams
@@ -2258,7 +2495,12 @@ data ImagePushParams = ImagePushParams
     -- details.
     imagePushParamsXRegistryAuth :: AuthConfig
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImagePushParams where
+  rnf x =
+    rnf (imagePushParamsTag x)
+    `seq` rnf (imagePushParamsXRegistryAuth x)
 
 -- | A 'ImagePushParams' with the required fields given and the others 'Nothing'.
 mkImagePushParams :: AuthConfig -> ImagePushParams
@@ -2328,7 +2570,13 @@ data ImageSearchParams = ImageSearchParams
     -- for \`is-automated=true\` will yield no results.
     imageSearchParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageSearchParams where
+  rnf x =
+    rnf (imageSearchParamsTerm x)
+    `seq` rnf (imageSearchParamsLimit x)
+    `seq` rnf (imageSearchParamsFilters x)
 
 -- | A 'ImageSearchParams' with the required fields given and the others 'Nothing'.
 mkImageSearchParams :: Text -> ImageSearchParams
@@ -2370,7 +2618,12 @@ data ImageTagParams = ImageTagParams
   , -- | The name of the new tag.
     imageTagParamsTag :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageTagParams where
+  rnf x =
+    rnf (imageTagParamsRepo x)
+    `seq` rnf (imageTagParamsTag x)
 
 -- | A 'ImageTagParams' with every field 'Nothing'.
 mkImageTagParams :: ImageTagParams
@@ -2411,7 +2664,10 @@ imageTag client p1 params =
 
 -- | The query and header parameters of \'networkConnect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data NetworkConnectParams = NetworkConnectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkConnectParams where
+  rnf NetworkConnectParams = ()
 
 -- | The 'NetworkConnectParams', which has no fields yet.
 mkNetworkConnectParams :: NetworkConnectParams
@@ -2441,7 +2697,10 @@ networkConnect client p1 body _params =
 
 -- | The query and header parameters of \'networkCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data NetworkCreateParams = NetworkCreateParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkCreateParams where
+  rnf NetworkCreateParams = ()
 
 -- | The 'NetworkCreateParams', which has no fields yet.
 mkNetworkCreateParams :: NetworkCreateParams
@@ -2468,7 +2727,10 @@ networkCreate client body _params =
 
 -- | The query and header parameters of \'networkDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data NetworkDeleteParams = NetworkDeleteParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkDeleteParams where
+  rnf NetworkDeleteParams = ()
 
 -- | The 'NetworkDeleteParams', which has no fields yet.
 mkNetworkDeleteParams :: NetworkDeleteParams
@@ -2495,7 +2757,10 @@ networkDelete client p1 _params =
 
 -- | The query and header parameters of \'networkDisconnect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data NetworkDisconnectParams = NetworkDisconnectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkDisconnectParams where
+  rnf NetworkDisconnectParams = ()
 
 -- | The 'NetworkDisconnectParams', which has no fields yet.
 mkNetworkDisconnectParams :: NetworkDisconnectParams
@@ -2528,7 +2793,12 @@ data NetworkInspectParams = NetworkInspectParams
   , -- | Filter the network by scope (swarm, global, or local)
     networkInspectParamsScope :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkInspectParams where
+  rnf x =
+    rnf (networkInspectParamsVerbose x)
+    `seq` rnf (networkInspectParamsScope x)
 
 -- | A 'NetworkInspectParams' with every field 'Nothing'.
 mkNetworkInspectParams :: NetworkInspectParams
@@ -2580,7 +2850,11 @@ data NetworkListParams = NetworkListParams
     -- - \`type=[\"custom\"|\"builtin\"]\` Filters networks by type. The \`custom\` keyword returns all user-defined networks.
     networkListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkListParams where
+  rnf x =
+    rnf (networkListParamsFilters x)
 
 -- | A 'NetworkListParams' with every field 'Nothing'.
 mkNetworkListParams :: NetworkListParams
@@ -2625,7 +2899,11 @@ data NetworkPruneParams = NetworkPruneParams
     -- - \`label\` (\`label=\<key>\`, \`label=\<key>=\<value>\`, \`label!=\<key>\`, or \`label!=\<key>=\<value>\`) Prune networks with (or without, in case \`label!=...\` is used) the specified labels.
     networkPruneParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkPruneParams where
+  rnf x =
+    rnf (networkPruneParamsFilters x)
 
 -- | A 'NetworkPruneParams' with every field 'Nothing'.
 mkNetworkPruneParams :: NetworkPruneParams
@@ -2659,7 +2937,11 @@ data NodeDeleteParams = NodeDeleteParams
   { -- | Force remove a node from the swarm
     nodeDeleteParamsForce :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NodeDeleteParams where
+  rnf x =
+    rnf (nodeDeleteParamsForce x)
 
 -- | A 'NodeDeleteParams' with every field 'Nothing'.
 mkNodeDeleteParams :: NodeDeleteParams
@@ -2692,7 +2974,10 @@ nodeDelete client p1 params =
 
 -- | The query and header parameters of \'nodeInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data NodeInspectParams = NodeInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NodeInspectParams where
+  rnf NodeInspectParams = ()
 
 -- | The 'NodeInspectParams', which has no fields yet.
 mkNodeInspectParams :: NodeInspectParams
@@ -2730,7 +3015,11 @@ data NodeListParams = NodeListParams
     -- - \`role=\`(\`manager\`|\`worker\`)\`
     nodeListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NodeListParams where
+  rnf x =
+    rnf (nodeListParamsFilters x)
 
 -- | A 'NodeListParams' with every field 'Nothing'.
 mkNodeListParams :: NodeListParams
@@ -2765,7 +3054,11 @@ data NodeUpdateParams = NodeUpdateParams
     -- to avoid conflicting writes.
     nodeUpdateParamsVersion :: Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NodeUpdateParams where
+  rnf x =
+    rnf (nodeUpdateParamsVersion x)
 
 -- | A 'NodeUpdateParams' with the required fields given and the others 'Nothing'.
 mkNodeUpdateParams :: Int64 -> NodeUpdateParams
@@ -2803,7 +3096,11 @@ data PluginCreateParams = PluginCreateParams
     -- default if omitted.
     pluginCreateParamsName :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginCreateParams where
+  rnf x =
+    rnf (pluginCreateParamsName x)
 
 -- | A 'PluginCreateParams' with the required fields given and the others 'Nothing'.
 mkPluginCreateParams :: Text -> PluginCreateParams
@@ -2840,7 +3137,11 @@ data PluginDeleteParams = PluginDeleteParams
     -- plugin is in use by a container.
     pluginDeleteParamsForce :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginDeleteParams where
+  rnf x =
+    rnf (pluginDeleteParamsForce x)
 
 -- | A 'PluginDeleteParams' with every field 'Nothing'.
 mkPluginDeleteParams :: PluginDeleteParams
@@ -2877,7 +3178,11 @@ data PluginDisableParams = PluginDisableParams
   { -- | Force disable a plugin even if still in use.
     pluginDisableParamsForce :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginDisableParams where
+  rnf x =
+    rnf (pluginDisableParamsForce x)
 
 -- | A 'PluginDisableParams' with every field 'Nothing'.
 mkPluginDisableParams :: PluginDisableParams
@@ -2914,7 +3219,11 @@ data PluginEnableParams = PluginEnableParams
   { -- | Set the HTTP client timeout (in seconds)
     pluginEnableParamsTimeout :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginEnableParams where
+  rnf x =
+    rnf (pluginEnableParamsTimeout x)
 
 -- | A 'PluginEnableParams' with every field 'Nothing'.
 mkPluginEnableParams :: PluginEnableParams
@@ -2948,7 +3257,10 @@ pluginEnable client p1 params =
 
 -- | The query and header parameters of \'pluginInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data PluginInspectParams = PluginInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginInspectParams where
+  rnf PluginInspectParams = ()
 
 -- | The 'PluginInspectParams', which has no fields yet.
 mkPluginInspectParams :: PluginInspectParams
@@ -2985,7 +3297,11 @@ data PluginListParams = PluginListParams
     -- - \`enable=\<true>|\<false>\`
     pluginListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginListParams where
+  rnf x =
+    rnf (pluginListParamsFilters x)
 
 -- | A 'PluginListParams' with every field 'Nothing'.
 mkPluginListParams :: PluginListParams
@@ -3033,7 +3349,13 @@ data PluginPullParams = PluginPullParams
     -- details.
     pluginPullParamsXRegistryAuth :: Maybe AuthConfig
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginPullParams where
+  rnf x =
+    rnf (pluginPullParamsRemote x)
+    `seq` rnf (pluginPullParamsName x)
+    `seq` rnf (pluginPullParamsXRegistryAuth x)
 
 -- | A 'PluginPullParams' with the required fields given and the others 'Nothing'.
 mkPluginPullParams :: Text -> PluginPullParams
@@ -3077,7 +3399,10 @@ pluginPull client body params k =
 
 -- | The query and header parameters of \'pluginPush\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data PluginPushParams = PluginPushParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginPushParams where
+  rnf PluginPushParams = ()
 
 -- | The 'PluginPushParams', which has no fields yet.
 mkPluginPushParams :: PluginPushParams
@@ -3110,7 +3435,10 @@ pluginPush client p1 _params k =
 
 -- | The query and header parameters of \'pluginSet\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data PluginSetParams = PluginSetParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginSetParams where
+  rnf PluginSetParams = ()
 
 -- | The 'PluginSetParams', which has no fields yet.
 mkPluginSetParams :: PluginSetParams
@@ -3150,7 +3478,12 @@ data PluginUpgradeParams = PluginUpgradeParams
     -- details.
     pluginUpgradeParamsXRegistryAuth :: Maybe AuthConfig
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginUpgradeParams where
+  rnf x =
+    rnf (pluginUpgradeParamsRemote x)
+    `seq` rnf (pluginUpgradeParamsXRegistryAuth x)
 
 -- | A 'PluginUpgradeParams' with the required fields given and the others 'Nothing'.
 mkPluginUpgradeParams :: Text -> PluginUpgradeParams
@@ -3202,7 +3535,13 @@ data PutContainerArchiveParams = PutContainerArchiveParams
     -- dir
     putContainerArchiveParamsCopyUIDGID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PutContainerArchiveParams where
+  rnf x =
+    rnf (putContainerArchiveParamsPath x)
+    `seq` rnf (putContainerArchiveParamsNoOverwriteDirNonDir x)
+    `seq` rnf (putContainerArchiveParamsCopyUIDGID x)
 
 -- | A 'PutContainerArchiveParams' with the required fields given and the others 'Nothing'.
 mkPutContainerArchiveParams :: Text -> PutContainerArchiveParams
@@ -3247,7 +3586,10 @@ putContainerArchive client p1 body params =
 
 -- | The query and header parameters of \'secretCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SecretCreateParams = SecretCreateParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SecretCreateParams where
+  rnf SecretCreateParams = ()
 
 -- | The 'SecretCreateParams', which has no fields yet.
 mkSecretCreateParams :: SecretCreateParams
@@ -3273,7 +3615,10 @@ secretCreate client body _params =
 
 -- | The query and header parameters of \'secretDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SecretDeleteParams = SecretDeleteParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SecretDeleteParams where
+  rnf SecretDeleteParams = ()
 
 -- | The 'SecretDeleteParams', which has no fields yet.
 mkSecretDeleteParams :: SecretDeleteParams
@@ -3300,7 +3645,10 @@ secretDelete client p1 _params =
 
 -- | The query and header parameters of \'secretInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SecretInspectParams = SecretInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SecretInspectParams where
+  rnf SecretInspectParams = ()
 
 -- | The 'SecretInspectParams', which has no fields yet.
 mkSecretInspectParams :: SecretInspectParams
@@ -3338,7 +3686,11 @@ data SecretListParams = SecretListParams
     -- - \`names=\<secret name>\`
     secretListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SecretListParams where
+  rnf x =
+    rnf (secretListParamsFilters x)
 
 -- | A 'SecretListParams' with every field 'Nothing'.
 mkSecretListParams :: SecretListParams
@@ -3373,7 +3725,11 @@ data SecretUpdateParams = SecretUpdateParams
     -- required to avoid conflicting writes.
     secretUpdateParamsVersion :: Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SecretUpdateParams where
+  rnf x =
+    rnf (secretUpdateParamsVersion x)
 
 -- | A 'SecretUpdateParams' with the required fields given and the others 'Nothing'.
 mkSecretUpdateParams :: Int64 -> SecretUpdateParams
@@ -3417,7 +3773,11 @@ data ServiceCreateParams = ServiceCreateParams
     -- details.
     serviceCreateParamsXRegistryAuth :: Maybe AuthConfig
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceCreateParams where
+  rnf x =
+    rnf (serviceCreateParamsXRegistryAuth x)
 
 -- | A 'ServiceCreateParams' with every field 'Nothing'.
 mkServiceCreateParams :: ServiceCreateParams
@@ -3449,7 +3809,10 @@ serviceCreate client body params =
 
 -- | The query and header parameters of \'serviceDelete\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data ServiceDeleteParams = ServiceDeleteParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceDeleteParams where
+  rnf ServiceDeleteParams = ()
 
 -- | The 'ServiceDeleteParams', which has no fields yet.
 mkServiceDeleteParams :: ServiceDeleteParams
@@ -3479,7 +3842,11 @@ data ServiceInspectParams = ServiceInspectParams
   { -- | Fill empty fields with default values.
     serviceInspectParamsInsertDefaults :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceInspectParams where
+  rnf x =
+    rnf (serviceInspectParamsInsertDefaults x)
 
 -- | A 'ServiceInspectParams' with every field 'Nothing'.
 mkServiceInspectParams :: ServiceInspectParams
@@ -3525,7 +3892,12 @@ data ServiceListParams = ServiceListParams
   , -- | Include service status, with count of running and desired tasks.
     serviceListParamsStatus :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceListParams where
+  rnf x =
+    rnf (serviceListParamsFilters x)
+    `seq` rnf (serviceListParamsStatus x)
 
 -- | A 'ServiceListParams' with every field 'Nothing'.
 mkServiceListParams :: ServiceListParams
@@ -3574,7 +3946,17 @@ data ServiceLogsParams = ServiceLogsParams
     -- Specify as an integer or \`all\` to output all log lines.
     serviceLogsParamsTail :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceLogsParams where
+  rnf x =
+    rnf (serviceLogsParamsDetails x)
+    `seq` rnf (serviceLogsParamsFollow x)
+    `seq` rnf (serviceLogsParamsStdout x)
+    `seq` rnf (serviceLogsParamsStderr x)
+    `seq` rnf (serviceLogsParamsSince x)
+    `seq` rnf (serviceLogsParamsTimestamps x)
+    `seq` rnf (serviceLogsParamsTail x)
 
 -- | A 'ServiceLogsParams' with every field 'Nothing'.
 mkServiceLogsParams :: ServiceLogsParams
@@ -3648,7 +4030,14 @@ data ServiceUpdateParams = ServiceUpdateParams
     -- details.
     serviceUpdateParamsXRegistryAuth :: Maybe AuthConfig
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceUpdateParams where
+  rnf x =
+    rnf (serviceUpdateParamsVersion x)
+    `seq` rnf (serviceUpdateParamsRegistryAuthFrom x)
+    `seq` rnf (serviceUpdateParamsRollback x)
+    `seq` rnf (serviceUpdateParamsXRegistryAuth x)
 
 -- | A 'ServiceUpdateParams' with the required fields given and the others 'Nothing'.
 mkServiceUpdateParams :: Int -> ServiceUpdateParams
@@ -3690,7 +4079,10 @@ serviceUpdate client p1 body params =
 
 -- | The query and header parameters of \'swarmInit\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SwarmInitParams = SwarmInitParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmInitParams where
+  rnf SwarmInitParams = ()
 
 -- | The 'SwarmInitParams', which has no fields yet.
 mkSwarmInitParams :: SwarmInitParams
@@ -3716,7 +4108,10 @@ swarmInit client body _params =
 
 -- | The query and header parameters of \'swarmInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SwarmInspectParams = SwarmInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmInspectParams where
+  rnf SwarmInspectParams = ()
 
 -- | The 'SwarmInspectParams', which has no fields yet.
 mkSwarmInspectParams :: SwarmInspectParams
@@ -3741,7 +4136,10 @@ swarmInspect client _params =
 
 -- | The query and header parameters of \'swarmJoin\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SwarmJoinParams = SwarmJoinParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmJoinParams where
+  rnf SwarmJoinParams = ()
 
 -- | The 'SwarmJoinParams', which has no fields yet.
 mkSwarmJoinParams :: SwarmJoinParams
@@ -3771,7 +4169,11 @@ data SwarmLeaveParams = SwarmLeaveParams
     -- break the cluster.
     swarmLeaveParamsForce :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmLeaveParams where
+  rnf x =
+    rnf (swarmLeaveParamsForce x)
 
 -- | A 'SwarmLeaveParams' with every field 'Nothing'.
 mkSwarmLeaveParams :: SwarmLeaveParams
@@ -3802,7 +4204,10 @@ swarmLeave client params =
 
 -- | The query and header parameters of \'swarmUnlock\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SwarmUnlockParams = SwarmUnlockParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmUnlockParams where
+  rnf SwarmUnlockParams = ()
 
 -- | The 'SwarmUnlockParams', which has no fields yet.
 mkSwarmUnlockParams :: SwarmUnlockParams
@@ -3828,7 +4233,10 @@ swarmUnlock client body _params =
 
 -- | The query and header parameters of \'swarmUnlockkey\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SwarmUnlockkeyParams = SwarmUnlockkeyParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmUnlockkeyParams where
+  rnf SwarmUnlockkeyParams = ()
 
 -- | The 'SwarmUnlockkeyParams', which has no fields yet.
 mkSwarmUnlockkeyParams :: SwarmUnlockkeyParams
@@ -3863,7 +4271,14 @@ data SwarmUpdateParams = SwarmUpdateParams
   , -- | Rotate the manager unlock key.
     swarmUpdateParamsRotateManagerUnlockKey :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmUpdateParams where
+  rnf x =
+    rnf (swarmUpdateParamsVersion x)
+    `seq` rnf (swarmUpdateParamsRotateWorkerToken x)
+    `seq` rnf (swarmUpdateParamsRotateManagerToken x)
+    `seq` rnf (swarmUpdateParamsRotateManagerUnlockKey x)
 
 -- | A 'SwarmUpdateParams' with the required fields given and the others 'Nothing'.
 mkSwarmUpdateParams :: Int64 -> SwarmUpdateParams
@@ -3901,7 +4316,10 @@ swarmUpdate client body params =
 
 -- | The query and header parameters of \'systemAuth\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SystemAuthParams = SystemAuthParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemAuthParams where
+  rnf SystemAuthParams = ()
 
 -- | The 'SystemAuthParams', which has no fields yet.
 mkSystemAuthParams :: SystemAuthParams
@@ -3934,7 +4352,11 @@ data SystemDataUsageParams = SystemDataUsageParams
   { -- | Object types, for which to compute and return data.
     systemDataUsageParamsType :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemDataUsageParams where
+  rnf x =
+    rnf (systemDataUsageParamsType x)
 
 -- | A 'SystemDataUsageParams' with every field 'Nothing'.
 mkSystemDataUsageParams :: SystemDataUsageParams
@@ -3987,7 +4409,13 @@ data SystemEventsParams = SystemEventsParams
     -- - \`volume=\<string>\` volume name
     systemEventsParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemEventsParams where
+  rnf x =
+    rnf (systemEventsParamsSince x)
+    `seq` rnf (systemEventsParamsUntil x)
+    `seq` rnf (systemEventsParamsFilters x)
 
 -- | A 'SystemEventsParams' with every field 'Nothing'.
 mkSystemEventsParams :: SystemEventsParams
@@ -4049,7 +4477,10 @@ systemEvents client params k =
 
 -- | The query and header parameters of \'systemInfo\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SystemInfoParams = SystemInfoParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemInfoParams where
+  rnf SystemInfoParams = ()
 
 -- | The 'SystemInfoParams', which has no fields yet.
 mkSystemInfoParams :: SystemInfoParams
@@ -4074,7 +4505,10 @@ systemInfo client _params =
 
 -- | The query and header parameters of \'systemPing\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SystemPingParams = SystemPingParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemPingParams where
+  rnf SystemPingParams = ()
 
 -- | The 'SystemPingParams', which has no fields yet.
 mkSystemPingParams :: SystemPingParams
@@ -4102,7 +4536,10 @@ systemPing client _params =
 
 -- | The query and header parameters of \'systemPingHead\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SystemPingHeadParams = SystemPingHeadParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemPingHeadParams where
+  rnf SystemPingHeadParams = ()
 
 -- | The 'SystemPingHeadParams', which has no fields yet.
 mkSystemPingHeadParams :: SystemPingHeadParams
@@ -4130,7 +4567,10 @@ systemPingHead client _params =
 
 -- | The query and header parameters of \'systemVersion\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data SystemVersionParams = SystemVersionParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemVersionParams where
+  rnf SystemVersionParams = ()
 
 -- | The 'SystemVersionParams', which has no fields yet.
 mkSystemVersionParams :: SystemVersionParams
@@ -4157,7 +4597,10 @@ systemVersion client _params =
 
 -- | The query and header parameters of \'taskInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data TaskInspectParams = TaskInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskInspectParams where
+  rnf TaskInspectParams = ()
 
 -- | The 'TaskInspectParams', which has no fields yet.
 mkTaskInspectParams :: TaskInspectParams
@@ -4197,7 +4640,11 @@ data TaskListParams = TaskListParams
     -- - \`service=\<service name>\`
     taskListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskListParams where
+  rnf x =
+    rnf (taskListParamsFilters x)
 
 -- | A 'TaskListParams' with every field 'Nothing'.
 mkTaskListParams :: TaskListParams
@@ -4244,7 +4691,17 @@ data TaskLogsParams = TaskLogsParams
     -- Specify as an integer or \`all\` to output all log lines.
     taskLogsParamsTail :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskLogsParams where
+  rnf x =
+    rnf (taskLogsParamsDetails x)
+    `seq` rnf (taskLogsParamsFollow x)
+    `seq` rnf (taskLogsParamsStdout x)
+    `seq` rnf (taskLogsParamsStderr x)
+    `seq` rnf (taskLogsParamsSince x)
+    `seq` rnf (taskLogsParamsTimestamps x)
+    `seq` rnf (taskLogsParamsTail x)
 
 -- | A 'TaskLogsParams' with every field 'Nothing'.
 mkTaskLogsParams :: TaskLogsParams
@@ -4298,7 +4755,10 @@ taskLogs client p1 params k =
 
 -- | The query and header parameters of \'volumeCreate\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data VolumeCreateParams = VolumeCreateParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeCreateParams where
+  rnf VolumeCreateParams = ()
 
 -- | The 'VolumeCreateParams', which has no fields yet.
 mkVolumeCreateParams :: VolumeCreateParams
@@ -4328,7 +4788,11 @@ data VolumeDeleteParams = VolumeDeleteParams
   { -- | Force the removal of the volume
     volumeDeleteParamsForce :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeDeleteParams where
+  rnf x =
+    rnf (volumeDeleteParamsForce x)
 
 -- | A 'VolumeDeleteParams' with every field 'Nothing'.
 mkVolumeDeleteParams :: VolumeDeleteParams
@@ -4363,7 +4827,10 @@ volumeDelete client p1 params =
 
 -- | The query and header parameters of \'volumeInspect\'. It has none in this version of the API: it is here so that one added later is no breaking change.
 data VolumeInspectParams = VolumeInspectParams
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeInspectParams where
+  rnf VolumeInspectParams = ()
 
 -- | The 'VolumeInspectParams', which has no fields yet.
 mkVolumeInspectParams :: VolumeInspectParams
@@ -4403,7 +4870,11 @@ data VolumeListParams = VolumeListParams
     -- - \`name=\<volume-name>\` Matches all or part of a volume name.
     volumeListParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeListParams where
+  rnf x =
+    rnf (volumeListParamsFilters x)
 
 -- | A 'VolumeListParams' with every field 'Nothing'.
 mkVolumeListParams :: VolumeListParams
@@ -4441,7 +4912,11 @@ data VolumePruneParams = VolumePruneParams
     -- - \`all\` (\`all=true\`) - Consider all (local) volumes for pruning and not just anonymous volumes.
     volumePruneParamsFilters :: Maybe (Map Text [Text])
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumePruneParams where
+  rnf x =
+    rnf (volumePruneParamsFilters x)
 
 -- | A 'VolumePruneParams' with every field 'Nothing'.
 mkVolumePruneParams :: VolumePruneParams
@@ -4477,7 +4952,11 @@ data VolumeUpdateParams = VolumeUpdateParams
     -- field.
     volumeUpdateParamsVersion :: Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeUpdateParams where
+  rnf x =
+    rnf (volumeUpdateParamsVersion x)
 
 -- | A 'VolumeUpdateParams' with the required fields given and the others 'Nothing'.
 mkVolumeUpdateParams :: Int64 -> VolumeUpdateParams

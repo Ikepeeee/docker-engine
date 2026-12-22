@@ -19,6 +19,8 @@ is now the separate docker-engine-legacy package.
     daemon sends, compared by their text;
   - readable fields for terse query parameters, and typed JSON parameters
     (`filters`, `buildargs`, `labels`, registry credentials).
+  - `Eq`, `Ord`, `Show`, `Generic` and `NFData` for every type, `Hashable`
+    for ids and enums, and JSON written directly with `toEncoding`.
 - `Docker.Engine.Client`: an abstract `Client` over a unix socket or HTTP,
   from `DOCKER_HOST` with `clientFromEnv`; every failure a `DockerError`
   that names its request, with `isNotFound`, `orNotFound` and the like.

@@ -17,10 +17,13 @@
 -- constructor. Fields are strict.
 module Docker.Engine.Types where
 
-import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))
+import Control.DeepSeq (NFData (..))
+import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, pairs, withObject, withText, (.!=), (.:), (.:?), (.=))
+import Data.Hashable (Hashable (..))
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Maybe (catMaybes)
+import Data.Ord (comparing)
 import Data.String (IsString (..))
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -34,7 +37,12 @@ data Address = Address
   , -- | Mask length of the IP address.
     addressPrefixLen :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Address where
+  rnf x =
+    rnf (addressAddr x)
+    `seq` rnf (addressPrefixLen x)
 
 -- | A 'Address' with every field 'Nothing'.
 mkAddress :: Address
@@ -57,6 +65,12 @@ instance ToJSON Address where
         [ ("Addr" .=) <$> addressAddr x
         , ("PrefixLen" .=) <$> addressPrefixLen x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Addr" .=) (addressAddr x)
+        , maybe mempty ("PrefixLen" .=) (addressPrefixLen x)
+        ]
 
 data AuthConfig = AuthConfig
   { -- | Email is an optional value associated with the username.
@@ -67,7 +81,14 @@ data AuthConfig = AuthConfig
   , authConfigServeraddress :: Maybe Text
   , authConfigUsername :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData AuthConfig where
+  rnf x =
+    rnf (authConfigEmail x)
+    `seq` rnf (authConfigPassword x)
+    `seq` rnf (authConfigServeraddress x)
+    `seq` rnf (authConfigUsername x)
 
 -- | A 'AuthConfig' with every field 'Nothing'.
 mkAuthConfig :: AuthConfig
@@ -96,6 +117,14 @@ instance ToJSON AuthConfig where
         , ("serveraddress" .=) <$> authConfigServeraddress x
         , ("username" .=) <$> authConfigUsername x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("email" .=) (authConfigEmail x)
+        , maybe mempty ("password" .=) (authConfigPassword x)
+        , maybe mempty ("serveraddress" .=) (authConfigServeraddress x)
+        , maybe mempty ("username" .=) (authConfigUsername x)
+        ]
 
 -- | BuildCache contains information about a build cache record.
 data BuildCache = BuildCache
@@ -121,7 +150,20 @@ data BuildCache = BuildCache
     buildCacheType :: Maybe BuildCacheType
   , buildCacheUsageCount :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData BuildCache where
+  rnf x =
+    rnf (buildCacheCreatedAt x)
+    `seq` rnf (buildCacheDescription x)
+    `seq` rnf (buildCacheID x)
+    `seq` rnf (buildCacheInUse x)
+    `seq` rnf (buildCacheLastUsedAt x)
+    `seq` rnf (buildCacheParents x)
+    `seq` rnf (buildCacheShared x)
+    `seq` rnf (buildCacheSize x)
+    `seq` rnf (buildCacheType x)
+    `seq` rnf (buildCacheUsageCount x)
 
 -- | A 'BuildCache' with every field 'Nothing'.
 mkBuildCache :: BuildCache
@@ -168,6 +210,20 @@ instance ToJSON BuildCache where
         , ("Type" .=) <$> buildCacheType x
         , ("UsageCount" .=) <$> buildCacheUsageCount x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (buildCacheCreatedAt x)
+        , maybe mempty ("Description" .=) (buildCacheDescription x)
+        , maybe mempty ("ID" .=) (buildCacheID x)
+        , maybe mempty ("InUse" .=) (buildCacheInUse x)
+        , maybe mempty ("LastUsedAt" .=) (buildCacheLastUsedAt x)
+        , maybe mempty ("Parents" .=) (buildCacheParents x)
+        , maybe mempty ("Shared" .=) (buildCacheShared x)
+        , maybe mempty ("Size" .=) (buildCacheSize x)
+        , maybe mempty ("Type" .=) (buildCacheType x)
+        , maybe mempty ("UsageCount" .=) (buildCacheUsageCount x)
+        ]
 
 -- | Cache record type.
 data BuildCacheType
@@ -186,6 +242,16 @@ data BuildCacheType
 
 instance Eq BuildCacheType where
   a == b = buildCacheTypeToText a == buildCacheTypeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord BuildCacheType where
+  compare = comparing buildCacheTypeToText
+
+instance NFData BuildCacheType where
+  rnf = rnf . buildCacheTypeToText
+
+instance Hashable BuildCacheType where
+  hashWithSalt salt = hashWithSalt salt . buildCacheTypeToText
 
 -- | The value as the API writes it.
 buildCacheTypeToText :: BuildCacheType -> Text
@@ -214,6 +280,7 @@ instance FromJSON BuildCacheType where
 
 instance ToJSON BuildCacheType where
   toJSON = String . buildCacheTypeToText
+  toEncoding = toEncoding . buildCacheTypeToText
 
 data BuildInfo = BuildInfo
   { buildInfoAux :: Maybe ImageID
@@ -225,7 +292,18 @@ data BuildInfo = BuildInfo
   , buildInfoStatus :: Maybe Text
   , buildInfoStream :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData BuildInfo where
+  rnf x =
+    rnf (buildInfoAux x)
+    `seq` rnf (buildInfoError x)
+    `seq` rnf (buildInfoErrorDetail x)
+    `seq` rnf (buildInfoId x)
+    `seq` rnf (buildInfoProgress x)
+    `seq` rnf (buildInfoProgressDetail x)
+    `seq` rnf (buildInfoStatus x)
+    `seq` rnf (buildInfoStream x)
 
 -- | A 'BuildInfo' with every field 'Nothing'.
 mkBuildInfo :: BuildInfo
@@ -266,13 +344,30 @@ instance ToJSON BuildInfo where
         , ("status" .=) <$> buildInfoStatus x
         , ("stream" .=) <$> buildInfoStream x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("aux" .=) (buildInfoAux x)
+        , maybe mempty ("error" .=) (buildInfoError x)
+        , maybe mempty ("errorDetail" .=) (buildInfoErrorDetail x)
+        , maybe mempty ("id" .=) (buildInfoId x)
+        , maybe mempty ("progress" .=) (buildInfoProgress x)
+        , maybe mempty ("progressDetail" .=) (buildInfoProgressDetail x)
+        , maybe mempty ("status" .=) (buildInfoStatus x)
+        , maybe mempty ("stream" .=) (buildInfoStream x)
+        ]
 
 data BuildPruneResponse = BuildPruneResponse
   { buildPruneResponseCachesDeleted :: Maybe [Text]
   , -- | Disk space reclaimed in bytes
     buildPruneResponseSpaceReclaimed :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData BuildPruneResponse where
+  rnf x =
+    rnf (buildPruneResponseCachesDeleted x)
+    `seq` rnf (buildPruneResponseSpaceReclaimed x)
 
 -- | A 'BuildPruneResponse' with every field 'Nothing'.
 mkBuildPruneResponse :: BuildPruneResponse
@@ -294,6 +389,12 @@ instance ToJSON BuildPruneResponse where
       catMaybes
         [ ("CachesDeleted" .=) <$> buildPruneResponseCachesDeleted x
         , ("SpaceReclaimed" .=) <$> buildPruneResponseSpaceReclaimed x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CachesDeleted" .=) (buildPruneResponseCachesDeleted x)
+        , maybe mempty ("SpaceReclaimed" .=) (buildPruneResponseSpaceReclaimed x)
         ]
 
 -- | Kind of change
@@ -332,7 +433,20 @@ data ClusterInfo = ClusterInfo
     clusterInfoUpdatedAt :: Maybe Text
   , clusterInfoVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterInfo where
+  rnf x =
+    rnf (clusterInfoCreatedAt x)
+    `seq` rnf (clusterInfoDataPathPort x)
+    `seq` rnf (clusterInfoDefaultAddrPool x)
+    `seq` rnf (clusterInfoID x)
+    `seq` rnf (clusterInfoRootRotationInProgress x)
+    `seq` rnf (clusterInfoSpec x)
+    `seq` rnf (clusterInfoSubnetSize x)
+    `seq` rnf (clusterInfoTLSInfo x)
+    `seq` rnf (clusterInfoUpdatedAt x)
+    `seq` rnf (clusterInfoVersion x)
 
 -- | A 'ClusterInfo' with every field 'Nothing'.
 mkClusterInfo :: ClusterInfo
@@ -379,6 +493,20 @@ instance ToJSON ClusterInfo where
         , ("UpdatedAt" .=) <$> clusterInfoUpdatedAt x
         , ("Version" .=) <$> clusterInfoVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (clusterInfoCreatedAt x)
+        , maybe mempty ("DataPathPort" .=) (clusterInfoDataPathPort x)
+        , maybe mempty ("DefaultAddrPool" .=) (clusterInfoDefaultAddrPool x)
+        , maybe mempty ("ID" .=) (clusterInfoID x)
+        , maybe mempty ("RootRotationInProgress" .=) (clusterInfoRootRotationInProgress x)
+        , maybe mempty ("Spec" .=) (clusterInfoSpec x)
+        , maybe mempty ("SubnetSize" .=) (clusterInfoSubnetSize x)
+        , maybe mempty ("TLSInfo" .=) (clusterInfoTLSInfo x)
+        , maybe mempty ("UpdatedAt" .=) (clusterInfoUpdatedAt x)
+        , maybe mempty ("Version" .=) (clusterInfoVersion x)
+        ]
 
 -- | Options and information specific to, and only present on, Swarm CSI
 -- cluster volumes.
@@ -397,7 +525,17 @@ data ClusterVolume = ClusterVolume
   , clusterVolumeUpdatedAt :: Maybe Text
   , clusterVolumeVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolume where
+  rnf x =
+    rnf (clusterVolumeCreatedAt x)
+    `seq` rnf (clusterVolumeID x)
+    `seq` rnf (clusterVolumeInfo x)
+    `seq` rnf (clusterVolumePublishStatus x)
+    `seq` rnf (clusterVolumeSpec x)
+    `seq` rnf (clusterVolumeUpdatedAt x)
+    `seq` rnf (clusterVolumeVersion x)
 
 -- | A 'ClusterVolume' with every field 'Nothing'.
 mkClusterVolume :: ClusterVolume
@@ -435,6 +573,17 @@ instance ToJSON ClusterVolume where
         , ("UpdatedAt" .=) <$> clusterVolumeUpdatedAt x
         , ("Version" .=) <$> clusterVolumeVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (clusterVolumeCreatedAt x)
+        , maybe mempty ("ID" .=) (clusterVolumeID x)
+        , maybe mempty ("Info" .=) (clusterVolumeInfo x)
+        , maybe mempty ("PublishStatus" .=) (clusterVolumePublishStatus x)
+        , maybe mempty ("Spec" .=) (clusterVolumeSpec x)
+        , maybe mempty ("UpdatedAt" .=) (clusterVolumeUpdatedAt x)
+        , maybe mempty ("Version" .=) (clusterVolumeVersion x)
+        ]
 
 -- | Information about the global status of the volume.
 data ClusterVolumeInfo = ClusterVolumeInfo
@@ -453,7 +602,14 @@ data ClusterVolumeInfo = ClusterVolumeInfo
     -- successfully created in the plugin yet.
     clusterVolumeInfoVolumeID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolumeInfo where
+  rnf x =
+    rnf (clusterVolumeInfoAccessibleTopology x)
+    `seq` rnf (clusterVolumeInfoCapacityBytes x)
+    `seq` rnf (clusterVolumeInfoVolumeContext x)
+    `seq` rnf (clusterVolumeInfoVolumeID x)
 
 -- | A 'ClusterVolumeInfo' with every field 'Nothing'.
 mkClusterVolumeInfo :: ClusterVolumeInfo
@@ -482,6 +638,14 @@ instance ToJSON ClusterVolumeInfo where
         , ("VolumeContext" .=) <$> clusterVolumeInfoVolumeContext x
         , ("VolumeID" .=) <$> clusterVolumeInfoVolumeID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AccessibleTopology" .=) (clusterVolumeInfoAccessibleTopology x)
+        , maybe mempty ("CapacityBytes" .=) (clusterVolumeInfoCapacityBytes x)
+        , maybe mempty ("VolumeContext" .=) (clusterVolumeInfoVolumeContext x)
+        , maybe mempty ("VolumeID" .=) (clusterVolumeInfoVolumeID x)
+        ]
 
 data ClusterVolumePublishStatusItem = ClusterVolumePublishStatusItem
   { -- | The ID of the Swarm node the volume is published on.
@@ -496,7 +660,13 @@ data ClusterVolumePublishStatusItem = ClusterVolumePublishStatusItem
     -- * \`pending-controller-unpublish\` The volume is successfully unpublished from the node, but has not yet been successfully unpublished on the controller.
     clusterVolumePublishStatusItemState :: Maybe ClusterVolumePublishStatusItemState
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolumePublishStatusItem where
+  rnf x =
+    rnf (clusterVolumePublishStatusItemNodeID x)
+    `seq` rnf (clusterVolumePublishStatusItemPublishContext x)
+    `seq` rnf (clusterVolumePublishStatusItemState x)
 
 -- | A 'ClusterVolumePublishStatusItem' with every field 'Nothing'.
 mkClusterVolumePublishStatusItem :: ClusterVolumePublishStatusItem
@@ -522,6 +692,13 @@ instance ToJSON ClusterVolumePublishStatusItem where
         , ("PublishContext" .=) <$> clusterVolumePublishStatusItemPublishContext x
         , ("State" .=) <$> clusterVolumePublishStatusItemState x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("NodeID" .=) (clusterVolumePublishStatusItemNodeID x)
+        , maybe mempty ("PublishContext" .=) (clusterVolumePublishStatusItemPublishContext x)
+        , maybe mempty ("State" .=) (clusterVolumePublishStatusItemState x)
+        ]
 
 -- | The published state of the volume.
 -- * \`pending-publish\` The volume should be published to this node, but the call to the controller plugin to do so has not yet been successfully completed.
@@ -542,6 +719,16 @@ data ClusterVolumePublishStatusItemState
 
 instance Eq ClusterVolumePublishStatusItemState where
   a == b = clusterVolumePublishStatusItemStateToText a == clusterVolumePublishStatusItemStateToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ClusterVolumePublishStatusItemState where
+  compare = comparing clusterVolumePublishStatusItemStateToText
+
+instance NFData ClusterVolumePublishStatusItemState where
+  rnf = rnf . clusterVolumePublishStatusItemStateToText
+
+instance Hashable ClusterVolumePublishStatusItemState where
+  hashWithSalt salt = hashWithSalt salt . clusterVolumePublishStatusItemStateToText
 
 -- | The value as the API writes it.
 clusterVolumePublishStatusItemStateToText :: ClusterVolumePublishStatusItemState -> Text
@@ -566,6 +753,7 @@ instance FromJSON ClusterVolumePublishStatusItemState where
 
 instance ToJSON ClusterVolumePublishStatusItemState where
   toJSON = String . clusterVolumePublishStatusItemStateToText
+  toEncoding = toEncoding . clusterVolumePublishStatusItemStateToText
 
 -- | Cluster-specific options used to create the volume.
 data ClusterVolumeSpec = ClusterVolumeSpec
@@ -579,7 +767,12 @@ data ClusterVolumeSpec = ClusterVolumeSpec
     -- the same, emptystring group.
     clusterVolumeSpecGroup :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolumeSpec where
+  rnf x =
+    rnf (clusterVolumeSpecAccessMode x)
+    `seq` rnf (clusterVolumeSpecGroup x)
 
 -- | A 'ClusterVolumeSpec' with every field 'Nothing'.
 mkClusterVolumeSpec :: ClusterVolumeSpec
@@ -601,6 +794,12 @@ instance ToJSON ClusterVolumeSpec where
       catMaybes
         [ ("AccessMode" .=) <$> clusterVolumeSpecAccessMode x
         , ("Group" .=) <$> clusterVolumeSpecGroup x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AccessMode" .=) (clusterVolumeSpecAccessMode x)
+        , maybe mempty ("Group" .=) (clusterVolumeSpecGroup x)
         ]
 
 -- | Defines how the volume is used by tasks.
@@ -654,7 +853,17 @@ data ClusterVolumeSpecAccessMode = ClusterVolumeSpecAccessMode
     -- - \`all\` The volume may have any number of readers and writers.
     clusterVolumeSpecAccessModeSharing :: Maybe ClusterVolumeSpecAccessModeSharing
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolumeSpecAccessMode where
+  rnf x =
+    rnf (clusterVolumeSpecAccessModeAccessibilityRequirements x)
+    `seq` rnf (clusterVolumeSpecAccessModeAvailability x)
+    `seq` rnf (clusterVolumeSpecAccessModeCapacityRange x)
+    `seq` rnf (clusterVolumeSpecAccessModeMountVolume x)
+    `seq` rnf (clusterVolumeSpecAccessModeScope x)
+    `seq` rnf (clusterVolumeSpecAccessModeSecrets x)
+    `seq` rnf (clusterVolumeSpecAccessModeSharing x)
 
 -- | A 'ClusterVolumeSpecAccessMode' with every field 'Nothing'.
 mkClusterVolumeSpecAccessMode :: ClusterVolumeSpecAccessMode
@@ -692,6 +901,17 @@ instance ToJSON ClusterVolumeSpecAccessMode where
         , ("Secrets" .=) <$> clusterVolumeSpecAccessModeSecrets x
         , ("Sharing" .=) <$> clusterVolumeSpecAccessModeSharing x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AccessibilityRequirements" .=) (clusterVolumeSpecAccessModeAccessibilityRequirements x)
+        , maybe mempty ("Availability" .=) (clusterVolumeSpecAccessModeAvailability x)
+        , maybe mempty ("CapacityRange" .=) (clusterVolumeSpecAccessModeCapacityRange x)
+        , maybe mempty ("MountVolume" .=) (clusterVolumeSpecAccessModeMountVolume x)
+        , maybe mempty ("Scope" .=) (clusterVolumeSpecAccessModeScope x)
+        , maybe mempty ("Secrets" .=) (clusterVolumeSpecAccessModeSecrets x)
+        , maybe mempty ("Sharing" .=) (clusterVolumeSpecAccessModeSharing x)
+        ]
 
 -- | Requirements for the accessible topology of the volume. These
 -- fields are optional. For an in-depth description of what these
@@ -704,7 +924,12 @@ data ClusterVolumeSpecAccessModeAccessibilityRequirements = ClusterVolumeSpecAcc
     -- volume must be accessible from.
     clusterVolumeSpecAccessModeAccessibilityRequirementsRequisite :: Maybe [Topology]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolumeSpecAccessModeAccessibilityRequirements where
+  rnf x =
+    rnf (clusterVolumeSpecAccessModeAccessibilityRequirementsPreferred x)
+    `seq` rnf (clusterVolumeSpecAccessModeAccessibilityRequirementsRequisite x)
 
 -- | A 'ClusterVolumeSpecAccessModeAccessibilityRequirements' with every field 'Nothing'.
 mkClusterVolumeSpecAccessModeAccessibilityRequirements :: ClusterVolumeSpecAccessModeAccessibilityRequirements
@@ -727,6 +952,12 @@ instance ToJSON ClusterVolumeSpecAccessModeAccessibilityRequirements where
         [ ("Preferred" .=) <$> clusterVolumeSpecAccessModeAccessibilityRequirementsPreferred x
         , ("Requisite" .=) <$> clusterVolumeSpecAccessModeAccessibilityRequirementsRequisite x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Preferred" .=) (clusterVolumeSpecAccessModeAccessibilityRequirementsPreferred x)
+        , maybe mempty ("Requisite" .=) (clusterVolumeSpecAccessModeAccessibilityRequirementsRequisite x)
+        ]
 
 -- | The availability of the volume for use in tasks.
 -- - \`active\` The volume is fully available for scheduling on the cluster
@@ -745,6 +976,16 @@ data ClusterVolumeSpecAccessModeAvailability
 
 instance Eq ClusterVolumeSpecAccessModeAvailability where
   a == b = clusterVolumeSpecAccessModeAvailabilityToText a == clusterVolumeSpecAccessModeAvailabilityToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ClusterVolumeSpecAccessModeAvailability where
+  compare = comparing clusterVolumeSpecAccessModeAvailabilityToText
+
+instance NFData ClusterVolumeSpecAccessModeAvailability where
+  rnf = rnf . clusterVolumeSpecAccessModeAvailabilityToText
+
+instance Hashable ClusterVolumeSpecAccessModeAvailability where
+  hashWithSalt salt = hashWithSalt salt . clusterVolumeSpecAccessModeAvailabilityToText
 
 -- | The value as the API writes it.
 clusterVolumeSpecAccessModeAvailabilityToText :: ClusterVolumeSpecAccessModeAvailability -> Text
@@ -767,6 +1008,7 @@ instance FromJSON ClusterVolumeSpecAccessModeAvailability where
 
 instance ToJSON ClusterVolumeSpecAccessModeAvailability where
   toJSON = String . clusterVolumeSpecAccessModeAvailabilityToText
+  toEncoding = toEncoding . clusterVolumeSpecAccessModeAvailabilityToText
 
 -- | The desired capacity that the volume should be created with. If
 -- empty, the plugin will decide the capacity.
@@ -778,7 +1020,12 @@ data ClusterVolumeSpecAccessModeCapacityRange = ClusterVolumeSpecAccessModeCapac
     -- indicates an unspecified minimum
     clusterVolumeSpecAccessModeCapacityRangeRequiredBytes :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolumeSpecAccessModeCapacityRange where
+  rnf x =
+    rnf (clusterVolumeSpecAccessModeCapacityRangeLimitBytes x)
+    `seq` rnf (clusterVolumeSpecAccessModeCapacityRangeRequiredBytes x)
 
 -- | A 'ClusterVolumeSpecAccessModeCapacityRange' with every field 'Nothing'.
 mkClusterVolumeSpecAccessModeCapacityRange :: ClusterVolumeSpecAccessModeCapacityRange
@@ -801,6 +1048,12 @@ instance ToJSON ClusterVolumeSpecAccessModeCapacityRange where
         [ ("LimitBytes" .=) <$> clusterVolumeSpecAccessModeCapacityRangeLimitBytes x
         , ("RequiredBytes" .=) <$> clusterVolumeSpecAccessModeCapacityRangeRequiredBytes x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("LimitBytes" .=) (clusterVolumeSpecAccessModeCapacityRangeLimitBytes x)
+        , maybe mempty ("RequiredBytes" .=) (clusterVolumeSpecAccessModeCapacityRangeRequiredBytes x)
+        ]
 
 -- | The set of nodes this volume can be used on at one time.
 -- - \`single\` The volume may only be scheduled to one node at a time.
@@ -817,6 +1070,16 @@ data ClusterVolumeSpecAccessModeScope
 
 instance Eq ClusterVolumeSpecAccessModeScope where
   a == b = clusterVolumeSpecAccessModeScopeToText a == clusterVolumeSpecAccessModeScopeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ClusterVolumeSpecAccessModeScope where
+  compare = comparing clusterVolumeSpecAccessModeScopeToText
+
+instance NFData ClusterVolumeSpecAccessModeScope where
+  rnf = rnf . clusterVolumeSpecAccessModeScopeToText
+
+instance Hashable ClusterVolumeSpecAccessModeScope where
+  hashWithSalt salt = hashWithSalt salt . clusterVolumeSpecAccessModeScopeToText
 
 -- | The value as the API writes it.
 clusterVolumeSpecAccessModeScopeToText :: ClusterVolumeSpecAccessModeScope -> Text
@@ -837,6 +1100,7 @@ instance FromJSON ClusterVolumeSpecAccessModeScope where
 
 instance ToJSON ClusterVolumeSpecAccessModeScope where
   toJSON = String . clusterVolumeSpecAccessModeScopeToText
+  toEncoding = toEncoding . clusterVolumeSpecAccessModeScopeToText
 
 -- | One cluster volume secret entry. Defines a key-value pair that
 -- is passed to the plugin.
@@ -850,7 +1114,12 @@ data ClusterVolumeSpecAccessModeSecretsItem = ClusterVolumeSpecAccessModeSecrets
     -- pair passed to the plugin.
     clusterVolumeSpecAccessModeSecretsItemSecret :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ClusterVolumeSpecAccessModeSecretsItem where
+  rnf x =
+    rnf (clusterVolumeSpecAccessModeSecretsItemKey x)
+    `seq` rnf (clusterVolumeSpecAccessModeSecretsItemSecret x)
 
 -- | A 'ClusterVolumeSpecAccessModeSecretsItem' with every field 'Nothing'.
 mkClusterVolumeSpecAccessModeSecretsItem :: ClusterVolumeSpecAccessModeSecretsItem
@@ -873,6 +1142,12 @@ instance ToJSON ClusterVolumeSpecAccessModeSecretsItem where
         [ ("Key" .=) <$> clusterVolumeSpecAccessModeSecretsItemKey x
         , ("Secret" .=) <$> clusterVolumeSpecAccessModeSecretsItemSecret x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Key" .=) (clusterVolumeSpecAccessModeSecretsItemKey x)
+        , maybe mempty ("Secret" .=) (clusterVolumeSpecAccessModeSecretsItemSecret x)
+        ]
 
 -- | The number and way that different tasks can use this volume
 -- at one time.
@@ -894,6 +1169,16 @@ data ClusterVolumeSpecAccessModeSharing
 
 instance Eq ClusterVolumeSpecAccessModeSharing where
   a == b = clusterVolumeSpecAccessModeSharingToText a == clusterVolumeSpecAccessModeSharingToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ClusterVolumeSpecAccessModeSharing where
+  compare = comparing clusterVolumeSpecAccessModeSharingToText
+
+instance NFData ClusterVolumeSpecAccessModeSharing where
+  rnf = rnf . clusterVolumeSpecAccessModeSharingToText
+
+instance Hashable ClusterVolumeSpecAccessModeSharing where
+  hashWithSalt salt = hashWithSalt salt . clusterVolumeSpecAccessModeSharingToText
 
 -- | The value as the API writes it.
 clusterVolumeSpecAccessModeSharingToText :: ClusterVolumeSpecAccessModeSharing -> Text
@@ -918,6 +1203,7 @@ instance FromJSON ClusterVolumeSpecAccessModeSharing where
 
 instance ToJSON ClusterVolumeSpecAccessModeSharing where
   toJSON = String . clusterVolumeSpecAccessModeSharingToText
+  toEncoding = toEncoding . clusterVolumeSpecAccessModeSharingToText
 
 -- | Commit holds the Git-commit (SHA1) that a binary was built from, as
 -- reported in the version-string of external tools, such as \`containerd\`,
@@ -928,7 +1214,12 @@ data Commit = Commit
   , -- | Actual commit ID of external tool.
     commitID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Commit where
+  rnf x =
+    rnf (commitExpected x)
+    `seq` rnf (commitID x)
 
 -- | A 'Commit' with every field 'Nothing'.
 mkCommit :: Commit
@@ -951,6 +1242,12 @@ instance ToJSON Commit where
         [ ("Expected" .=) <$> commitExpected x
         , ("ID" .=) <$> commitID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Expected" .=) (commitExpected x)
+        , maybe mempty ("ID" .=) (commitID x)
+        ]
 
 data Config = Config
   { configCreatedAt :: Maybe Text
@@ -959,7 +1256,15 @@ data Config = Config
   , configUpdatedAt :: Maybe Text
   , configVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Config where
+  rnf x =
+    rnf (configCreatedAt x)
+    `seq` rnf (configID x)
+    `seq` rnf (configSpec x)
+    `seq` rnf (configUpdatedAt x)
+    `seq` rnf (configVersion x)
 
 -- | A 'Config' with every field 'Nothing'.
 mkConfig :: Config
@@ -991,6 +1296,15 @@ instance ToJSON Config where
         , ("UpdatedAt" .=) <$> configUpdatedAt x
         , ("Version" .=) <$> configVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (configCreatedAt x)
+        , maybe mempty ("ID" .=) (configID x)
+        , maybe mempty ("Spec" .=) (configSpec x)
+        , maybe mempty ("UpdatedAt" .=) (configUpdatedAt x)
+        , maybe mempty ("Version" .=) (configVersion x)
+        ]
 
 -- | A swarm config\'s id, or its name.
 newtype ConfigId = ConfigId Text
@@ -1008,6 +1322,13 @@ instance FromJSON ConfigId where
 
 instance ToJSON ConfigId where
   toJSON = String . configIdToText
+  toEncoding = toEncoding . configIdToText
+
+instance NFData ConfigId where
+  rnf (ConfigId t) = rnf t
+
+instance Hashable ConfigId where
+  hashWithSalt salt (ConfigId t) = hashWithSalt salt t
 
 -- | The config-only network source to provide the configuration for
 -- this network.
@@ -1017,7 +1338,11 @@ data ConfigReference = ConfigReference
     -- network. Only network names are allowed, not network IDs.
     configReferenceNetwork :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ConfigReference where
+  rnf x =
+    rnf (configReferenceNetwork x)
 
 -- | A 'ConfigReference' with every field 'Nothing'.
 mkConfigReference :: ConfigReference
@@ -1037,6 +1362,11 @@ instance ToJSON ConfigReference where
       catMaybes
         [ ("Network" .=) <$> configReferenceNetwork x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Network" .=) (configReferenceNetwork x)
+        ]
 
 data ConfigSpec = ConfigSpec
   { -- | Data is the data to store as a config, formatted as a standard base64-encoded
@@ -1053,7 +1383,14 @@ data ConfigSpec = ConfigSpec
     -- a template. If no driver is set, no templating is used.
     configSpecTemplating :: Maybe Driver
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ConfigSpec where
+  rnf x =
+    rnf (configSpecData x)
+    `seq` rnf (configSpecLabels x)
+    `seq` rnf (configSpecName x)
+    `seq` rnf (configSpecTemplating x)
 
 -- | A 'ConfigSpec' with every field 'Nothing'.
 mkConfigSpec :: ConfigSpec
@@ -1081,6 +1418,14 @@ instance ToJSON ConfigSpec where
         , ("Labels" .=) <$> configSpecLabels x
         , ("Name" .=) <$> configSpecName x
         , ("Templating" .=) <$> configSpecTemplating x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Data" .=) (configSpecData x)
+        , maybe mempty ("Labels" .=) (configSpecLabels x)
+        , maybe mempty ("Name" .=) (configSpecName x)
+        , maybe mempty ("Templating" .=) (configSpecTemplating x)
         ]
 
 -- | Configuration for a container that is portable between hosts.
@@ -1155,7 +1500,35 @@ data ContainerConfig = ContainerConfig
   , -- | The working directory for commands to run in.
     containerConfigWorkingDir :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerConfig where
+  rnf x =
+    rnf (containerConfigArgsEscaped x)
+    `seq` rnf (containerConfigAttachStderr x)
+    `seq` rnf (containerConfigAttachStdin x)
+    `seq` rnf (containerConfigAttachStdout x)
+    `seq` rnf (containerConfigCmd x)
+    `seq` rnf (containerConfigDomainname x)
+    `seq` rnf (containerConfigEntrypoint x)
+    `seq` rnf (containerConfigEnv x)
+    `seq` rnf (containerConfigExposedPorts x)
+    `seq` rnf (containerConfigHealthcheck x)
+    `seq` rnf (containerConfigHostname x)
+    `seq` rnf (containerConfigImage x)
+    `seq` rnf (containerConfigLabels x)
+    `seq` rnf (containerConfigMacAddress x)
+    `seq` rnf (containerConfigNetworkDisabled x)
+    `seq` rnf (containerConfigOnBuild x)
+    `seq` rnf (containerConfigOpenStdin x)
+    `seq` rnf (containerConfigShell x)
+    `seq` rnf (containerConfigStdinOnce x)
+    `seq` rnf (containerConfigStopSignal x)
+    `seq` rnf (containerConfigStopTimeout x)
+    `seq` rnf (containerConfigTty x)
+    `seq` rnf (containerConfigUser x)
+    `seq` rnf (containerConfigVolumes x)
+    `seq` rnf (containerConfigWorkingDir x)
 
 -- | A 'ContainerConfig' with every field 'Nothing'.
 mkContainerConfig :: ContainerConfig
@@ -1247,6 +1620,35 @@ instance ToJSON ContainerConfig where
         , ("Volumes" .=) <$> containerConfigVolumes x
         , ("WorkingDir" .=) <$> containerConfigWorkingDir x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ArgsEscaped" .=) (containerConfigArgsEscaped x)
+        , maybe mempty ("AttachStderr" .=) (containerConfigAttachStderr x)
+        , maybe mempty ("AttachStdin" .=) (containerConfigAttachStdin x)
+        , maybe mempty ("AttachStdout" .=) (containerConfigAttachStdout x)
+        , maybe mempty ("Cmd" .=) (containerConfigCmd x)
+        , maybe mempty ("Domainname" .=) (containerConfigDomainname x)
+        , maybe mempty ("Entrypoint" .=) (containerConfigEntrypoint x)
+        , maybe mempty ("Env" .=) (containerConfigEnv x)
+        , maybe mempty ("ExposedPorts" .=) (containerConfigExposedPorts x)
+        , maybe mempty ("Healthcheck" .=) (containerConfigHealthcheck x)
+        , maybe mempty ("Hostname" .=) (containerConfigHostname x)
+        , maybe mempty ("Image" .=) (containerConfigImage x)
+        , maybe mempty ("Labels" .=) (containerConfigLabels x)
+        , maybe mempty ("MacAddress" .=) (containerConfigMacAddress x)
+        , maybe mempty ("NetworkDisabled" .=) (containerConfigNetworkDisabled x)
+        , maybe mempty ("OnBuild" .=) (containerConfigOnBuild x)
+        , maybe mempty ("OpenStdin" .=) (containerConfigOpenStdin x)
+        , maybe mempty ("Shell" .=) (containerConfigShell x)
+        , maybe mempty ("StdinOnce" .=) (containerConfigStdinOnce x)
+        , maybe mempty ("StopSignal" .=) (containerConfigStopSignal x)
+        , maybe mempty ("StopTimeout" .=) (containerConfigStopTimeout x)
+        , maybe mempty ("Tty" .=) (containerConfigTty x)
+        , maybe mempty ("User" .=) (containerConfigUser x)
+        , maybe mempty ("Volumes" .=) (containerConfigVolumes x)
+        , maybe mempty ("WorkingDir" .=) (containerConfigWorkingDir x)
+        ]
 
 data ContainerCreateRequest = ContainerCreateRequest
   { -- | Command is already escaped (Windows only)
@@ -1314,7 +1716,37 @@ data ContainerCreateRequest = ContainerCreateRequest
   , -- | The working directory for commands to run in.
     containerCreateRequestWorkingDir :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerCreateRequest where
+  rnf x =
+    rnf (containerCreateRequestArgsEscaped x)
+    `seq` rnf (containerCreateRequestAttachStderr x)
+    `seq` rnf (containerCreateRequestAttachStdin x)
+    `seq` rnf (containerCreateRequestAttachStdout x)
+    `seq` rnf (containerCreateRequestCmd x)
+    `seq` rnf (containerCreateRequestDomainname x)
+    `seq` rnf (containerCreateRequestEntrypoint x)
+    `seq` rnf (containerCreateRequestEnv x)
+    `seq` rnf (containerCreateRequestExposedPorts x)
+    `seq` rnf (containerCreateRequestHealthcheck x)
+    `seq` rnf (containerCreateRequestHostConfig x)
+    `seq` rnf (containerCreateRequestHostname x)
+    `seq` rnf (containerCreateRequestImage x)
+    `seq` rnf (containerCreateRequestLabels x)
+    `seq` rnf (containerCreateRequestMacAddress x)
+    `seq` rnf (containerCreateRequestNetworkDisabled x)
+    `seq` rnf (containerCreateRequestNetworkingConfig x)
+    `seq` rnf (containerCreateRequestOnBuild x)
+    `seq` rnf (containerCreateRequestOpenStdin x)
+    `seq` rnf (containerCreateRequestShell x)
+    `seq` rnf (containerCreateRequestStdinOnce x)
+    `seq` rnf (containerCreateRequestStopSignal x)
+    `seq` rnf (containerCreateRequestStopTimeout x)
+    `seq` rnf (containerCreateRequestTty x)
+    `seq` rnf (containerCreateRequestUser x)
+    `seq` rnf (containerCreateRequestVolumes x)
+    `seq` rnf (containerCreateRequestWorkingDir x)
 
 -- | A 'ContainerCreateRequest' with every field 'Nothing'.
 mkContainerCreateRequest :: ContainerCreateRequest
@@ -1412,6 +1844,37 @@ instance ToJSON ContainerCreateRequest where
         , ("Volumes" .=) <$> containerCreateRequestVolumes x
         , ("WorkingDir" .=) <$> containerCreateRequestWorkingDir x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ArgsEscaped" .=) (containerCreateRequestArgsEscaped x)
+        , maybe mempty ("AttachStderr" .=) (containerCreateRequestAttachStderr x)
+        , maybe mempty ("AttachStdin" .=) (containerCreateRequestAttachStdin x)
+        , maybe mempty ("AttachStdout" .=) (containerCreateRequestAttachStdout x)
+        , maybe mempty ("Cmd" .=) (containerCreateRequestCmd x)
+        , maybe mempty ("Domainname" .=) (containerCreateRequestDomainname x)
+        , maybe mempty ("Entrypoint" .=) (containerCreateRequestEntrypoint x)
+        , maybe mempty ("Env" .=) (containerCreateRequestEnv x)
+        , maybe mempty ("ExposedPorts" .=) (containerCreateRequestExposedPorts x)
+        , maybe mempty ("Healthcheck" .=) (containerCreateRequestHealthcheck x)
+        , maybe mempty ("HostConfig" .=) (containerCreateRequestHostConfig x)
+        , maybe mempty ("Hostname" .=) (containerCreateRequestHostname x)
+        , maybe mempty ("Image" .=) (containerCreateRequestImage x)
+        , maybe mempty ("Labels" .=) (containerCreateRequestLabels x)
+        , maybe mempty ("MacAddress" .=) (containerCreateRequestMacAddress x)
+        , maybe mempty ("NetworkDisabled" .=) (containerCreateRequestNetworkDisabled x)
+        , maybe mempty ("NetworkingConfig" .=) (containerCreateRequestNetworkingConfig x)
+        , maybe mempty ("OnBuild" .=) (containerCreateRequestOnBuild x)
+        , maybe mempty ("OpenStdin" .=) (containerCreateRequestOpenStdin x)
+        , maybe mempty ("Shell" .=) (containerCreateRequestShell x)
+        , maybe mempty ("StdinOnce" .=) (containerCreateRequestStdinOnce x)
+        , maybe mempty ("StopSignal" .=) (containerCreateRequestStopSignal x)
+        , maybe mempty ("StopTimeout" .=) (containerCreateRequestStopTimeout x)
+        , maybe mempty ("Tty" .=) (containerCreateRequestTty x)
+        , maybe mempty ("User" .=) (containerCreateRequestUser x)
+        , maybe mempty ("Volumes" .=) (containerCreateRequestVolumes x)
+        , maybe mempty ("WorkingDir" .=) (containerCreateRequestWorkingDir x)
+        ]
 
 -- | OK response to ContainerCreate operation
 data ContainerCreateResponse = ContainerCreateResponse
@@ -1420,7 +1883,12 @@ data ContainerCreateResponse = ContainerCreateResponse
   , -- | Warnings encountered when creating the container
     containerCreateResponseWarnings :: [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerCreateResponse where
+  rnf x =
+    rnf (containerCreateResponseId x)
+    `seq` rnf (containerCreateResponseWarnings x)
 
 -- | A 'ContainerCreateResponse' with the required fields given and the others 'Nothing'.
 mkContainerCreateResponse :: ContainerId -> [Text] -> ContainerCreateResponse
@@ -1443,6 +1911,12 @@ instance ToJSON ContainerCreateResponse where
         [ Just ("Id" .= containerCreateResponseId x)
         , Just ("Warnings" .= containerCreateResponseWarnings x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Id" .= containerCreateResponseId x
+        , "Warnings" .= containerCreateResponseWarnings x
+        ]
 
 -- | A container\'s id, or its name.
 newtype ContainerId = ContainerId Text
@@ -1460,6 +1934,13 @@ instance FromJSON ContainerId where
 
 instance ToJSON ContainerId where
   toJSON = String . containerIdToText
+  toEncoding = toEncoding . containerIdToText
+
+instance NFData ContainerId where
+  rnf (ContainerId t) = rnf t
+
+instance Hashable ContainerId where
+  hashWithSalt salt (ContainerId t) = hashWithSalt salt t
 
 data ContainerInspectResponse = ContainerInspectResponse
   { containerInspectResponseAppArmorProfile :: Maybe Text
@@ -1497,7 +1978,35 @@ data ContainerInspectResponse = ContainerInspectResponse
     containerInspectResponseSizeRw :: Maybe Int64
   , containerInspectResponseState :: ContainerState
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerInspectResponse where
+  rnf x =
+    rnf (containerInspectResponseAppArmorProfile x)
+    `seq` rnf (containerInspectResponseArgs x)
+    `seq` rnf (containerInspectResponseConfig x)
+    `seq` rnf (containerInspectResponseCreated x)
+    `seq` rnf (containerInspectResponseDriver x)
+    `seq` rnf (containerInspectResponseExecIDs x)
+    `seq` rnf (containerInspectResponseGraphDriver x)
+    `seq` rnf (containerInspectResponseHostConfig x)
+    `seq` rnf (containerInspectResponseHostnamePath x)
+    `seq` rnf (containerInspectResponseHostsPath x)
+    `seq` rnf (containerInspectResponseId x)
+    `seq` rnf (containerInspectResponseImage x)
+    `seq` rnf (containerInspectResponseLogPath x)
+    `seq` rnf (containerInspectResponseMountLabel x)
+    `seq` rnf (containerInspectResponseMounts x)
+    `seq` rnf (containerInspectResponseName x)
+    `seq` rnf (containerInspectResponseNetworkSettings x)
+    `seq` rnf (containerInspectResponsePath x)
+    `seq` rnf (containerInspectResponsePlatform x)
+    `seq` rnf (containerInspectResponseProcessLabel x)
+    `seq` rnf (containerInspectResponseResolvConfPath x)
+    `seq` rnf (containerInspectResponseRestartCount x)
+    `seq` rnf (containerInspectResponseSizeRootFs x)
+    `seq` rnf (containerInspectResponseSizeRw x)
+    `seq` rnf (containerInspectResponseState x)
 
 -- | A 'ContainerInspectResponse' with the required fields given and the others 'Nothing'.
 mkContainerInspectResponse :: ContainerConfig -> Text -> HostConfig -> ContainerId -> ImageRef -> Text -> NetworkSettings -> ContainerState -> ContainerInspectResponse
@@ -1589,6 +2098,35 @@ instance ToJSON ContainerInspectResponse where
         , ("SizeRw" .=) <$> containerInspectResponseSizeRw x
         , Just ("State" .= containerInspectResponseState x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AppArmorProfile" .=) (containerInspectResponseAppArmorProfile x)
+        , maybe mempty ("Args" .=) (containerInspectResponseArgs x)
+        , "Config" .= containerInspectResponseConfig x
+        , "Created" .= containerInspectResponseCreated x
+        , maybe mempty ("Driver" .=) (containerInspectResponseDriver x)
+        , maybe mempty ("ExecIDs" .=) (containerInspectResponseExecIDs x)
+        , maybe mempty ("GraphDriver" .=) (containerInspectResponseGraphDriver x)
+        , "HostConfig" .= containerInspectResponseHostConfig x
+        , maybe mempty ("HostnamePath" .=) (containerInspectResponseHostnamePath x)
+        , maybe mempty ("HostsPath" .=) (containerInspectResponseHostsPath x)
+        , "Id" .= containerInspectResponseId x
+        , "Image" .= containerInspectResponseImage x
+        , maybe mempty ("LogPath" .=) (containerInspectResponseLogPath x)
+        , maybe mempty ("MountLabel" .=) (containerInspectResponseMountLabel x)
+        , maybe mempty ("Mounts" .=) (containerInspectResponseMounts x)
+        , "Name" .= containerInspectResponseName x
+        , "NetworkSettings" .= containerInspectResponseNetworkSettings x
+        , maybe mempty ("Path" .=) (containerInspectResponsePath x)
+        , maybe mempty ("Platform" .=) (containerInspectResponsePlatform x)
+        , maybe mempty ("ProcessLabel" .=) (containerInspectResponseProcessLabel x)
+        , maybe mempty ("ResolvConfPath" .=) (containerInspectResponseResolvConfPath x)
+        , maybe mempty ("RestartCount" .=) (containerInspectResponseRestartCount x)
+        , maybe mempty ("SizeRootFs" .=) (containerInspectResponseSizeRootFs x)
+        , maybe mempty ("SizeRw" .=) (containerInspectResponseSizeRw x)
+        , "State" .= containerInspectResponseState x
+        ]
 
 data ContainerPruneResponse = ContainerPruneResponse
   { -- | Container IDs that were deleted
@@ -1596,7 +2134,12 @@ data ContainerPruneResponse = ContainerPruneResponse
   , -- | Disk space reclaimed in bytes
     containerPruneResponseSpaceReclaimed :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerPruneResponse where
+  rnf x =
+    rnf (containerPruneResponseContainersDeleted x)
+    `seq` rnf (containerPruneResponseSpaceReclaimed x)
 
 -- | A 'ContainerPruneResponse' with every field 'Nothing'.
 mkContainerPruneResponse :: ContainerPruneResponse
@@ -1618,6 +2161,12 @@ instance ToJSON ContainerPruneResponse where
       catMaybes
         [ ("ContainersDeleted" .=) <$> containerPruneResponseContainersDeleted x
         , ("SpaceReclaimed" .=) <$> containerPruneResponseSpaceReclaimed x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ContainersDeleted" .=) (containerPruneResponseContainersDeleted x)
+        , maybe mempty ("SpaceReclaimed" .=) (containerPruneResponseSpaceReclaimed x)
         ]
 
 -- | ContainerState stores container\'s running state. It\'s part of ContainerJSONBase
@@ -1656,7 +2205,22 @@ data ContainerState = ContainerState
     -- \"running\", \"paused\", \"restarting\", \"removing\", \"exited\", or \"dead\".
     containerStateStatus :: ContainerStateStatus
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerState where
+  rnf x =
+    rnf (containerStateDead x)
+    `seq` rnf (containerStateError x)
+    `seq` rnf (containerStateExitCode x)
+    `seq` rnf (containerStateFinishedAt x)
+    `seq` rnf (containerStateHealth x)
+    `seq` rnf (containerStateOOMKilled x)
+    `seq` rnf (containerStatePaused x)
+    `seq` rnf (containerStatePid x)
+    `seq` rnf (containerStateRestarting x)
+    `seq` rnf (containerStateRunning x)
+    `seq` rnf (containerStateStartedAt x)
+    `seq` rnf (containerStateStatus x)
 
 -- | A 'ContainerState' with the required fields given and the others 'Nothing'.
 mkContainerState :: Int -> Bool -> ContainerStateStatus -> ContainerState
@@ -1709,6 +2273,22 @@ instance ToJSON ContainerState where
         , ("StartedAt" .=) <$> containerStateStartedAt x
         , Just ("Status" .= containerStateStatus x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Dead" .=) (containerStateDead x)
+        , maybe mempty ("Error" .=) (containerStateError x)
+        , "ExitCode" .= containerStateExitCode x
+        , maybe mempty ("FinishedAt" .=) (containerStateFinishedAt x)
+        , maybe mempty ("Health" .=) (containerStateHealth x)
+        , maybe mempty ("OOMKilled" .=) (containerStateOOMKilled x)
+        , maybe mempty ("Paused" .=) (containerStatePaused x)
+        , maybe mempty ("Pid" .=) (containerStatePid x)
+        , maybe mempty ("Restarting" .=) (containerStateRestarting x)
+        , "Running" .= containerStateRunning x
+        , maybe mempty ("StartedAt" .=) (containerStateStartedAt x)
+        , "Status" .= containerStateStatus x
+        ]
 
 -- | String representation of the container state. Can be one of \"created\",
 -- \"running\", \"paused\", \"restarting\", \"removing\", \"exited\", or \"dead\".
@@ -1729,6 +2309,16 @@ data ContainerStateStatus
 
 instance Eq ContainerStateStatus where
   a == b = containerStateStatusToText a == containerStateStatusToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ContainerStateStatus where
+  compare = comparing containerStateStatusToText
+
+instance NFData ContainerStateStatus where
+  rnf = rnf . containerStateStatusToText
+
+instance Hashable ContainerStateStatus where
+  hashWithSalt salt = hashWithSalt salt . containerStateStatusToText
 
 -- | The value as the API writes it.
 containerStateStatusToText :: ContainerStateStatus -> Text
@@ -1759,6 +2349,7 @@ instance FromJSON ContainerStateStatus where
 
 instance ToJSON ContainerStateStatus where
   toJSON = String . containerStateStatusToText
+  toEncoding = toEncoding . containerStateStatusToText
 
 -- | represents the status of a container.
 data ContainerStatus = ContainerStatus
@@ -1766,7 +2357,13 @@ data ContainerStatus = ContainerStatus
   , containerStatusExitCode :: Maybe Int
   , containerStatusPID :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerStatus where
+  rnf x =
+    rnf (containerStatusContainerID x)
+    `seq` rnf (containerStatusExitCode x)
+    `seq` rnf (containerStatusPID x)
 
 -- | A 'ContainerStatus' with every field 'Nothing'.
 mkContainerStatus :: ContainerStatus
@@ -1791,6 +2388,13 @@ instance ToJSON ContainerStatus where
         [ ("ContainerID" .=) <$> containerStatusContainerID x
         , ("ExitCode" .=) <$> containerStatusExitCode x
         , ("PID" .=) <$> containerStatusPID x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ContainerID" .=) (containerStatusContainerID x)
+        , maybe mempty ("ExitCode" .=) (containerStatusExitCode x)
+        , maybe mempty ("PID" .=) (containerStatusPID x)
         ]
 
 data ContainerSummary = ContainerSummary
@@ -1823,7 +2427,25 @@ data ContainerSummary = ContainerSummary
   , -- | Additional human-readable status of this container (e.g. \`Exit 0\`)
     containerSummaryStatus :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerSummary where
+  rnf x =
+    rnf (containerSummaryCommand x)
+    `seq` rnf (containerSummaryCreated x)
+    `seq` rnf (containerSummaryHostConfig x)
+    `seq` rnf (containerSummaryId x)
+    `seq` rnf (containerSummaryImage x)
+    `seq` rnf (containerSummaryImageID x)
+    `seq` rnf (containerSummaryLabels x)
+    `seq` rnf (containerSummaryMounts x)
+    `seq` rnf (containerSummaryNames x)
+    `seq` rnf (containerSummaryNetworkSettings x)
+    `seq` rnf (containerSummaryPorts x)
+    `seq` rnf (containerSummarySizeRootFs x)
+    `seq` rnf (containerSummarySizeRw x)
+    `seq` rnf (containerSummaryState x)
+    `seq` rnf (containerSummaryStatus x)
 
 -- | A 'ContainerSummary' with the required fields given and the others 'Nothing'.
 mkContainerSummary :: Int64 -> ContainerId -> Text -> ImageRef -> Map Text Text -> [Text] -> ContainerStateStatus -> Text -> ContainerSummary
@@ -1885,11 +2507,34 @@ instance ToJSON ContainerSummary where
         , Just ("State" .= containerSummaryState x)
         , Just ("Status" .= containerSummaryStatus x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Command" .=) (containerSummaryCommand x)
+        , "Created" .= containerSummaryCreated x
+        , maybe mempty ("HostConfig" .=) (containerSummaryHostConfig x)
+        , "Id" .= containerSummaryId x
+        , "Image" .= containerSummaryImage x
+        , "ImageID" .= containerSummaryImageID x
+        , "Labels" .= containerSummaryLabels x
+        , maybe mempty ("Mounts" .=) (containerSummaryMounts x)
+        , "Names" .= containerSummaryNames x
+        , maybe mempty ("NetworkSettings" .=) (containerSummaryNetworkSettings x)
+        , maybe mempty ("Ports" .=) (containerSummaryPorts x)
+        , maybe mempty ("SizeRootFs" .=) (containerSummarySizeRootFs x)
+        , maybe mempty ("SizeRw" .=) (containerSummarySizeRw x)
+        , "State" .= containerSummaryState x
+        , "Status" .= containerSummaryStatus x
+        ]
 
 data ContainerSummaryHostConfig = ContainerSummaryHostConfig
   { containerSummaryHostConfigNetworkMode :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerSummaryHostConfig where
+  rnf x =
+    rnf (containerSummaryHostConfigNetworkMode x)
 
 -- | A 'ContainerSummaryHostConfig' with every field 'Nothing'.
 mkContainerSummaryHostConfig :: ContainerSummaryHostConfig
@@ -1909,12 +2554,21 @@ instance ToJSON ContainerSummaryHostConfig where
       catMaybes
         [ ("NetworkMode" .=) <$> containerSummaryHostConfigNetworkMode x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("NetworkMode" .=) (containerSummaryHostConfigNetworkMode x)
+        ]
 
 -- | A summary of the container\'s network settings
 data ContainerSummaryNetworkSettings = ContainerSummaryNetworkSettings
   { containerSummaryNetworkSettingsNetworks :: Maybe (Map Text EndpointSettings)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerSummaryNetworkSettings where
+  rnf x =
+    rnf (containerSummaryNetworkSettingsNetworks x)
 
 -- | A 'ContainerSummaryNetworkSettings' with every field 'Nothing'.
 mkContainerSummaryNetworkSettings :: ContainerSummaryNetworkSettings
@@ -1934,6 +2588,11 @@ instance ToJSON ContainerSummaryNetworkSettings where
       catMaybes
         [ ("Networks" .=) <$> containerSummaryNetworkSettingsNetworks x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Networks" .=) (containerSummaryNetworkSettingsNetworks x)
+        ]
 
 -- | OK response to ContainerTop operation
 data ContainerTopResponse = ContainerTopResponse
@@ -1943,7 +2602,12 @@ data ContainerTopResponse = ContainerTopResponse
   , -- | The ps column titles
     containerTopResponseTitles :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerTopResponse where
+  rnf x =
+    rnf (containerTopResponseProcesses x)
+    `seq` rnf (containerTopResponseTitles x)
 
 -- | A 'ContainerTopResponse' with every field 'Nothing'.
 mkContainerTopResponse :: ContainerTopResponse
@@ -1965,6 +2629,12 @@ instance ToJSON ContainerTopResponse where
       catMaybes
         [ ("Processes" .=) <$> containerTopResponseProcesses x
         , ("Titles" .=) <$> containerTopResponseTitles x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Processes" .=) (containerTopResponseProcesses x)
+        , maybe mempty ("Titles" .=) (containerTopResponseTitles x)
         ]
 
 data ContainerUpdateRequest = ContainerUpdateRequest
@@ -2081,7 +2751,42 @@ data ContainerUpdateRequest = ContainerUpdateRequest
     -- \`\`\`
     containerUpdateRequestUlimits :: Maybe [ResourcesUlimitsItem]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerUpdateRequest where
+  rnf x =
+    rnf (containerUpdateRequestBlkioDeviceReadBps x)
+    `seq` rnf (containerUpdateRequestBlkioDeviceReadIOps x)
+    `seq` rnf (containerUpdateRequestBlkioDeviceWriteBps x)
+    `seq` rnf (containerUpdateRequestBlkioDeviceWriteIOps x)
+    `seq` rnf (containerUpdateRequestBlkioWeight x)
+    `seq` rnf (containerUpdateRequestBlkioWeightDevice x)
+    `seq` rnf (containerUpdateRequestCgroupParent x)
+    `seq` rnf (containerUpdateRequestCpuCount x)
+    `seq` rnf (containerUpdateRequestCpuPercent x)
+    `seq` rnf (containerUpdateRequestCpuPeriod x)
+    `seq` rnf (containerUpdateRequestCpuQuota x)
+    `seq` rnf (containerUpdateRequestCpuRealtimePeriod x)
+    `seq` rnf (containerUpdateRequestCpuRealtimeRuntime x)
+    `seq` rnf (containerUpdateRequestCpuShares x)
+    `seq` rnf (containerUpdateRequestCpusetCpus x)
+    `seq` rnf (containerUpdateRequestCpusetMems x)
+    `seq` rnf (containerUpdateRequestDeviceCgroupRules x)
+    `seq` rnf (containerUpdateRequestDeviceRequests x)
+    `seq` rnf (containerUpdateRequestDevices x)
+    `seq` rnf (containerUpdateRequestIOMaximumBandwidth x)
+    `seq` rnf (containerUpdateRequestIOMaximumIOps x)
+    `seq` rnf (containerUpdateRequestInit x)
+    `seq` rnf (containerUpdateRequestKernelMemoryTCP x)
+    `seq` rnf (containerUpdateRequestMemory x)
+    `seq` rnf (containerUpdateRequestMemoryReservation x)
+    `seq` rnf (containerUpdateRequestMemorySwap x)
+    `seq` rnf (containerUpdateRequestMemorySwappiness x)
+    `seq` rnf (containerUpdateRequestNanoCpus x)
+    `seq` rnf (containerUpdateRequestOomKillDisable x)
+    `seq` rnf (containerUpdateRequestPidsLimit x)
+    `seq` rnf (containerUpdateRequestRestartPolicy x)
+    `seq` rnf (containerUpdateRequestUlimits x)
 
 -- | A 'ContainerUpdateRequest' with every field 'Nothing'.
 mkContainerUpdateRequest :: ContainerUpdateRequest
@@ -2194,12 +2899,52 @@ instance ToJSON ContainerUpdateRequest where
         , ("RestartPolicy" .=) <$> containerUpdateRequestRestartPolicy x
         , ("Ulimits" .=) <$> containerUpdateRequestUlimits x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("BlkioDeviceReadBps" .=) (containerUpdateRequestBlkioDeviceReadBps x)
+        , maybe mempty ("BlkioDeviceReadIOps" .=) (containerUpdateRequestBlkioDeviceReadIOps x)
+        , maybe mempty ("BlkioDeviceWriteBps" .=) (containerUpdateRequestBlkioDeviceWriteBps x)
+        , maybe mempty ("BlkioDeviceWriteIOps" .=) (containerUpdateRequestBlkioDeviceWriteIOps x)
+        , maybe mempty ("BlkioWeight" .=) (containerUpdateRequestBlkioWeight x)
+        , maybe mempty ("BlkioWeightDevice" .=) (containerUpdateRequestBlkioWeightDevice x)
+        , maybe mempty ("CgroupParent" .=) (containerUpdateRequestCgroupParent x)
+        , maybe mempty ("CpuCount" .=) (containerUpdateRequestCpuCount x)
+        , maybe mempty ("CpuPercent" .=) (containerUpdateRequestCpuPercent x)
+        , maybe mempty ("CpuPeriod" .=) (containerUpdateRequestCpuPeriod x)
+        , maybe mempty ("CpuQuota" .=) (containerUpdateRequestCpuQuota x)
+        , maybe mempty ("CpuRealtimePeriod" .=) (containerUpdateRequestCpuRealtimePeriod x)
+        , maybe mempty ("CpuRealtimeRuntime" .=) (containerUpdateRequestCpuRealtimeRuntime x)
+        , maybe mempty ("CpuShares" .=) (containerUpdateRequestCpuShares x)
+        , maybe mempty ("CpusetCpus" .=) (containerUpdateRequestCpusetCpus x)
+        , maybe mempty ("CpusetMems" .=) (containerUpdateRequestCpusetMems x)
+        , maybe mempty ("DeviceCgroupRules" .=) (containerUpdateRequestDeviceCgroupRules x)
+        , maybe mempty ("DeviceRequests" .=) (containerUpdateRequestDeviceRequests x)
+        , maybe mempty ("Devices" .=) (containerUpdateRequestDevices x)
+        , maybe mempty ("IOMaximumBandwidth" .=) (containerUpdateRequestIOMaximumBandwidth x)
+        , maybe mempty ("IOMaximumIOps" .=) (containerUpdateRequestIOMaximumIOps x)
+        , maybe mempty ("Init" .=) (containerUpdateRequestInit x)
+        , maybe mempty ("KernelMemoryTCP" .=) (containerUpdateRequestKernelMemoryTCP x)
+        , maybe mempty ("Memory" .=) (containerUpdateRequestMemory x)
+        , maybe mempty ("MemoryReservation" .=) (containerUpdateRequestMemoryReservation x)
+        , maybe mempty ("MemorySwap" .=) (containerUpdateRequestMemorySwap x)
+        , maybe mempty ("MemorySwappiness" .=) (containerUpdateRequestMemorySwappiness x)
+        , maybe mempty ("NanoCpus" .=) (containerUpdateRequestNanoCpus x)
+        , maybe mempty ("OomKillDisable" .=) (containerUpdateRequestOomKillDisable x)
+        , maybe mempty ("PidsLimit" .=) (containerUpdateRequestPidsLimit x)
+        , maybe mempty ("RestartPolicy" .=) (containerUpdateRequestRestartPolicy x)
+        , maybe mempty ("Ulimits" .=) (containerUpdateRequestUlimits x)
+        ]
 
 -- | OK response to ContainerUpdate operation
 data ContainerUpdateResponse = ContainerUpdateResponse
   { containerUpdateResponseWarnings :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerUpdateResponse where
+  rnf x =
+    rnf (containerUpdateResponseWarnings x)
 
 -- | A 'ContainerUpdateResponse' with every field 'Nothing'.
 mkContainerUpdateResponse :: ContainerUpdateResponse
@@ -2219,6 +2964,11 @@ instance ToJSON ContainerUpdateResponse where
       catMaybes
         [ ("Warnings" .=) <$> containerUpdateResponseWarnings x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Warnings" .=) (containerUpdateResponseWarnings x)
+        ]
 
 -- | What \'containerWait\' waits for.
 data ContainerWaitCondition
@@ -2234,6 +2984,16 @@ data ContainerWaitCondition
 
 instance Eq ContainerWaitCondition where
   a == b = containerWaitConditionToText a == containerWaitConditionToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ContainerWaitCondition where
+  compare = comparing containerWaitConditionToText
+
+instance NFData ContainerWaitCondition where
+  rnf = rnf . containerWaitConditionToText
+
+instance Hashable ContainerWaitCondition where
+  hashWithSalt salt = hashWithSalt salt . containerWaitConditionToText
 
 -- | The value as the API writes it.
 containerWaitConditionToText :: ContainerWaitCondition -> Text
@@ -2256,13 +3016,18 @@ instance FromJSON ContainerWaitCondition where
 
 instance ToJSON ContainerWaitCondition where
   toJSON = String . containerWaitConditionToText
+  toEncoding = toEncoding . containerWaitConditionToText
 
 -- | container waiting error, if any
 data ContainerWaitExitError = ContainerWaitExitError
   { -- | Details of an error
     containerWaitExitErrorMessage :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerWaitExitError where
+  rnf x =
+    rnf (containerWaitExitErrorMessage x)
 
 -- | A 'ContainerWaitExitError' with every field 'Nothing'.
 mkContainerWaitExitError :: ContainerWaitExitError
@@ -2282,6 +3047,11 @@ instance ToJSON ContainerWaitExitError where
       catMaybes
         [ ("Message" .=) <$> containerWaitExitErrorMessage x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Message" .=) (containerWaitExitErrorMessage x)
+        ]
 
 -- | OK response to ContainerWait operation
 data ContainerWaitResponse = ContainerWaitResponse
@@ -2289,7 +3059,12 @@ data ContainerWaitResponse = ContainerWaitResponse
   , -- | Exit code of the container
     containerWaitResponseStatusCode :: Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ContainerWaitResponse where
+  rnf x =
+    rnf (containerWaitResponseError x)
+    `seq` rnf (containerWaitResponseStatusCode x)
 
 -- | A 'ContainerWaitResponse' with the required fields given and the others 'Nothing'.
 mkContainerWaitResponse :: Int64 -> ContainerWaitResponse
@@ -2312,6 +3087,12 @@ instance ToJSON ContainerWaitResponse where
         [ ("Error" .=) <$> containerWaitResponseError x
         , Just ("StatusCode" .= containerWaitResponseStatusCode x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Error" .=) (containerWaitResponseError x)
+        , "StatusCode" .= containerWaitResponseStatusCode x
+        ]
 
 data CreateImageInfo = CreateImageInfo
   { createImageInfoError :: Maybe Text
@@ -2321,7 +3102,16 @@ data CreateImageInfo = CreateImageInfo
   , createImageInfoProgressDetail :: Maybe ProgressDetail
   , createImageInfoStatus :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData CreateImageInfo where
+  rnf x =
+    rnf (createImageInfoError x)
+    `seq` rnf (createImageInfoErrorDetail x)
+    `seq` rnf (createImageInfoId x)
+    `seq` rnf (createImageInfoProgress x)
+    `seq` rnf (createImageInfoProgressDetail x)
+    `seq` rnf (createImageInfoStatus x)
 
 -- | A 'CreateImageInfo' with every field 'Nothing'.
 mkCreateImageInfo :: CreateImageInfo
@@ -2356,6 +3146,16 @@ instance ToJSON CreateImageInfo where
         , ("progressDetail" .=) <$> createImageInfoProgressDetail x
         , ("status" .=) <$> createImageInfoStatus x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("error" .=) (createImageInfoError x)
+        , maybe mempty ("errorDetail" .=) (createImageInfoErrorDetail x)
+        , maybe mempty ("id" .=) (createImageInfoId x)
+        , maybe mempty ("progress" .=) (createImageInfoProgress x)
+        , maybe mempty ("progressDetail" .=) (createImageInfoProgressDetail x)
+        , maybe mempty ("status" .=) (createImageInfoStatus x)
+        ]
 
 -- | A device mapping between the host and container
 data DeviceMapping = DeviceMapping
@@ -2363,7 +3163,13 @@ data DeviceMapping = DeviceMapping
   , deviceMappingPathInContainer :: Maybe Text
   , deviceMappingPathOnHost :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData DeviceMapping where
+  rnf x =
+    rnf (deviceMappingCgroupPermissions x)
+    `seq` rnf (deviceMappingPathInContainer x)
+    `seq` rnf (deviceMappingPathOnHost x)
 
 -- | A 'DeviceMapping' with every field 'Nothing'.
 mkDeviceMapping :: DeviceMapping
@@ -2389,6 +3195,13 @@ instance ToJSON DeviceMapping where
         , ("PathInContainer" .=) <$> deviceMappingPathInContainer x
         , ("PathOnHost" .=) <$> deviceMappingPathOnHost x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CgroupPermissions" .=) (deviceMappingCgroupPermissions x)
+        , maybe mempty ("PathInContainer" .=) (deviceMappingPathInContainer x)
+        , maybe mempty ("PathOnHost" .=) (deviceMappingPathOnHost x)
+        ]
 
 -- | A request for devices to be sent to device drivers
 data DeviceRequest = DeviceRequest
@@ -2401,7 +3214,15 @@ data DeviceRequest = DeviceRequest
     -- are passed directly to the driver.
     deviceRequestOptions :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData DeviceRequest where
+  rnf x =
+    rnf (deviceRequestCapabilities x)
+    `seq` rnf (deviceRequestCount x)
+    `seq` rnf (deviceRequestDeviceIDs x)
+    `seq` rnf (deviceRequestDriver x)
+    `seq` rnf (deviceRequestOptions x)
 
 -- | A 'DeviceRequest' with every field 'Nothing'.
 mkDeviceRequest :: DeviceRequest
@@ -2433,6 +3254,15 @@ instance ToJSON DeviceRequest where
         , ("Driver" .=) <$> deviceRequestDriver x
         , ("Options" .=) <$> deviceRequestOptions x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Capabilities" .=) (deviceRequestCapabilities x)
+        , maybe mempty ("Count" .=) (deviceRequestCount x)
+        , maybe mempty ("DeviceIDs" .=) (deviceRequestDeviceIDs x)
+        , maybe mempty ("Driver" .=) (deviceRequestDriver x)
+        , maybe mempty ("Options" .=) (deviceRequestOptions x)
+        ]
 
 -- | Describes the result obtained from contacting the registry to retrieve
 -- image metadata.
@@ -2441,7 +3271,12 @@ data DistributionInspect = DistributionInspect
   , -- | An array containing all platforms supported by the image.
     distributionInspectPlatforms :: [OCIPlatform]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData DistributionInspect where
+  rnf x =
+    rnf (distributionInspectDescriptor x)
+    `seq` rnf (distributionInspectPlatforms x)
 
 -- | A 'DistributionInspect' with the required fields given and the others 'Nothing'.
 mkDistributionInspect :: OCIDescriptor -> [OCIPlatform] -> DistributionInspect
@@ -2464,6 +3299,12 @@ instance ToJSON DistributionInspect where
         [ Just ("Descriptor" .= distributionInspectDescriptor x)
         , Just ("Platforms" .= distributionInspectPlatforms x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Descriptor" .= distributionInspectDescriptor x
+        , "Platforms" .= distributionInspectPlatforms x
+        ]
 
 -- | Driver represents a driver (network, logging, secrets).
 data Driver = Driver
@@ -2472,7 +3313,12 @@ data Driver = Driver
   , -- | Key\/value map of driver-specific options.
     driverOptions :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Driver where
+  rnf x =
+    rnf (driverName x)
+    `seq` rnf (driverOptions x)
 
 -- | A 'Driver' with the required fields given and the others 'Nothing'.
 mkDriver :: Text -> Driver
@@ -2495,6 +3341,12 @@ instance ToJSON Driver where
         [ Just ("Name" .= driverName x)
         , ("Options" .=) <$> driverOptions x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Name" .= driverName x
+        , maybe mempty ("Options" .=) (driverOptions x)
+        ]
 
 -- | EndpointIPAMConfig represents an endpoint\'s IPAM configuration.
 data EndpointIPAMConfig = EndpointIPAMConfig
@@ -2502,7 +3354,13 @@ data EndpointIPAMConfig = EndpointIPAMConfig
   , endpointIPAMConfigIPv6Address :: Maybe Text
   , endpointIPAMConfigLinkLocalIPs :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EndpointIPAMConfig where
+  rnf x =
+    rnf (endpointIPAMConfigIPv4Address x)
+    `seq` rnf (endpointIPAMConfigIPv6Address x)
+    `seq` rnf (endpointIPAMConfigLinkLocalIPs x)
 
 -- | A 'EndpointIPAMConfig' with every field 'Nothing'.
 mkEndpointIPAMConfig :: EndpointIPAMConfig
@@ -2528,6 +3386,13 @@ instance ToJSON EndpointIPAMConfig where
         , ("IPv6Address" .=) <$> endpointIPAMConfigIPv6Address x
         , ("LinkLocalIPs" .=) <$> endpointIPAMConfigLinkLocalIPs x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("IPv4Address" .=) (endpointIPAMConfigIPv4Address x)
+        , maybe mempty ("IPv6Address" .=) (endpointIPAMConfigIPv6Address x)
+        , maybe mempty ("LinkLocalIPs" .=) (endpointIPAMConfigLinkLocalIPs x)
+        ]
 
 data EndpointPortConfig = EndpointPortConfig
   { endpointPortConfigName :: Maybe Text
@@ -2547,7 +3412,15 @@ data EndpointPortConfig = EndpointPortConfig
   , -- | The port inside the container.
     endpointPortConfigTargetPort :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EndpointPortConfig where
+  rnf x =
+    rnf (endpointPortConfigName x)
+    `seq` rnf (endpointPortConfigProtocol x)
+    `seq` rnf (endpointPortConfigPublishMode x)
+    `seq` rnf (endpointPortConfigPublishedPort x)
+    `seq` rnf (endpointPortConfigTargetPort x)
 
 -- | A 'EndpointPortConfig' with every field 'Nothing'.
 mkEndpointPortConfig :: EndpointPortConfig
@@ -2579,6 +3452,15 @@ instance ToJSON EndpointPortConfig where
         , ("PublishedPort" .=) <$> endpointPortConfigPublishedPort x
         , ("TargetPort" .=) <$> endpointPortConfigTargetPort x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Name" .=) (endpointPortConfigName x)
+        , maybe mempty ("Protocol" .=) (endpointPortConfigProtocol x)
+        , maybe mempty ("PublishMode" .=) (endpointPortConfigPublishMode x)
+        , maybe mempty ("PublishedPort" .=) (endpointPortConfigPublishedPort x)
+        , maybe mempty ("TargetPort" .=) (endpointPortConfigTargetPort x)
+        ]
 
 data EndpointPortConfigProtocol
   = EndpointPortConfigProtocolTcp
@@ -2593,6 +3475,16 @@ data EndpointPortConfigProtocol
 
 instance Eq EndpointPortConfigProtocol where
   a == b = endpointPortConfigProtocolToText a == endpointPortConfigProtocolToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord EndpointPortConfigProtocol where
+  compare = comparing endpointPortConfigProtocolToText
+
+instance NFData EndpointPortConfigProtocol where
+  rnf = rnf . endpointPortConfigProtocolToText
+
+instance Hashable EndpointPortConfigProtocol where
+  hashWithSalt salt = hashWithSalt salt . endpointPortConfigProtocolToText
 
 -- | The value as the API writes it.
 endpointPortConfigProtocolToText :: EndpointPortConfigProtocol -> Text
@@ -2615,6 +3507,7 @@ instance FromJSON EndpointPortConfigProtocol where
 
 instance ToJSON EndpointPortConfigProtocol where
   toJSON = String . endpointPortConfigProtocolToText
+  toEncoding = toEncoding . endpointPortConfigProtocolToText
 
 -- | The mode in which port is published.
 --
@@ -2638,6 +3531,16 @@ data EndpointPortConfigPublishMode
 instance Eq EndpointPortConfigPublishMode where
   a == b = endpointPortConfigPublishModeToText a == endpointPortConfigPublishModeToText b
 
+-- | By the values' text, as '==' compares them.
+instance Ord EndpointPortConfigPublishMode where
+  compare = comparing endpointPortConfigPublishModeToText
+
+instance NFData EndpointPortConfigPublishMode where
+  rnf = rnf . endpointPortConfigPublishModeToText
+
+instance Hashable EndpointPortConfigPublishMode where
+  hashWithSalt salt = hashWithSalt salt . endpointPortConfigPublishModeToText
+
 -- | The value as the API writes it.
 endpointPortConfigPublishModeToText :: EndpointPortConfigPublishMode -> Text
 endpointPortConfigPublishModeToText x = case x of
@@ -2657,6 +3560,7 @@ instance FromJSON EndpointPortConfigPublishMode where
 
 instance ToJSON EndpointPortConfigPublishMode where
   toJSON = String . endpointPortConfigPublishModeToText
+  toEncoding = toEncoding . endpointPortConfigPublishModeToText
 
 -- | Configuration for a network endpoint.
 data EndpointSettings = EndpointSettings
@@ -2695,7 +3599,24 @@ data EndpointSettings = EndpointSettings
   , -- | Unique ID of the network.
     endpointSettingsNetworkID :: Maybe NetworkId
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EndpointSettings where
+  rnf x =
+    rnf (endpointSettingsAliases x)
+    `seq` rnf (endpointSettingsDNSNames x)
+    `seq` rnf (endpointSettingsDriverOpts x)
+    `seq` rnf (endpointSettingsEndpointID x)
+    `seq` rnf (endpointSettingsGateway x)
+    `seq` rnf (endpointSettingsGlobalIPv6Address x)
+    `seq` rnf (endpointSettingsGlobalIPv6PrefixLen x)
+    `seq` rnf (endpointSettingsIPAMConfig x)
+    `seq` rnf (endpointSettingsIPAddress x)
+    `seq` rnf (endpointSettingsIPPrefixLen x)
+    `seq` rnf (endpointSettingsIPv6Gateway x)
+    `seq` rnf (endpointSettingsLinks x)
+    `seq` rnf (endpointSettingsMacAddress x)
+    `seq` rnf (endpointSettingsNetworkID x)
 
 -- | A 'EndpointSettings' with every field 'Nothing'.
 mkEndpointSettings :: EndpointSettings
@@ -2754,6 +3675,24 @@ instance ToJSON EndpointSettings where
         , ("MacAddress" .=) <$> endpointSettingsMacAddress x
         , ("NetworkID" .=) <$> endpointSettingsNetworkID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Aliases" .=) (endpointSettingsAliases x)
+        , maybe mempty ("DNSNames" .=) (endpointSettingsDNSNames x)
+        , maybe mempty ("DriverOpts" .=) (endpointSettingsDriverOpts x)
+        , maybe mempty ("EndpointID" .=) (endpointSettingsEndpointID x)
+        , maybe mempty ("Gateway" .=) (endpointSettingsGateway x)
+        , maybe mempty ("GlobalIPv6Address" .=) (endpointSettingsGlobalIPv6Address x)
+        , maybe mempty ("GlobalIPv6PrefixLen" .=) (endpointSettingsGlobalIPv6PrefixLen x)
+        , maybe mempty ("IPAMConfig" .=) (endpointSettingsIPAMConfig x)
+        , maybe mempty ("IPAddress" .=) (endpointSettingsIPAddress x)
+        , maybe mempty ("IPPrefixLen" .=) (endpointSettingsIPPrefixLen x)
+        , maybe mempty ("IPv6Gateway" .=) (endpointSettingsIPv6Gateway x)
+        , maybe mempty ("Links" .=) (endpointSettingsLinks x)
+        , maybe mempty ("MacAddress" .=) (endpointSettingsMacAddress x)
+        , maybe mempty ("NetworkID" .=) (endpointSettingsNetworkID x)
+        ]
 
 -- | Properties that can be configured to access and load balance a service.
 data EndpointSpec = EndpointSpec
@@ -2763,7 +3702,12 @@ data EndpointSpec = EndpointSpec
     -- outside. Ports can only be provided if \`vip\` resolution mode is used.
     endpointSpecPorts :: Maybe [EndpointPortConfig]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EndpointSpec where
+  rnf x =
+    rnf (endpointSpecMode x)
+    `seq` rnf (endpointSpecPorts x)
 
 -- | A 'EndpointSpec' with every field 'Nothing'.
 mkEndpointSpec :: EndpointSpec
@@ -2786,6 +3730,12 @@ instance ToJSON EndpointSpec where
         [ ("Mode" .=) <$> endpointSpecMode x
         , ("Ports" .=) <$> endpointSpecPorts x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Mode" .=) (endpointSpecMode x)
+        , maybe mempty ("Ports" .=) (endpointSpecPorts x)
+        ]
 
 -- | The mode of resolution to use for internal load balancing between tasks.
 data EndpointSpecMode
@@ -2800,6 +3750,16 @@ data EndpointSpecMode
 
 instance Eq EndpointSpecMode where
   a == b = endpointSpecModeToText a == endpointSpecModeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord EndpointSpecMode where
+  compare = comparing endpointSpecModeToText
+
+instance NFData EndpointSpecMode where
+  rnf = rnf . endpointSpecModeToText
+
+instance Hashable EndpointSpecMode where
+  hashWithSalt salt = hashWithSalt salt . endpointSpecModeToText
 
 -- | The value as the API writes it.
 endpointSpecModeToText :: EndpointSpecMode -> Text
@@ -2820,6 +3780,7 @@ instance FromJSON EndpointSpecMode where
 
 instance ToJSON EndpointSpecMode where
   toJSON = String . endpointSpecModeToText
+  toEncoding = toEncoding . endpointSpecModeToText
 
 -- | EngineDescription provides information about an engine.
 data EngineDescription = EngineDescription
@@ -2827,7 +3788,13 @@ data EngineDescription = EngineDescription
   , engineDescriptionLabels :: Maybe (Map Text Text)
   , engineDescriptionPlugins :: Maybe [EngineDescriptionPluginsItem]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EngineDescription where
+  rnf x =
+    rnf (engineDescriptionEngineVersion x)
+    `seq` rnf (engineDescriptionLabels x)
+    `seq` rnf (engineDescriptionPlugins x)
 
 -- | A 'EngineDescription' with every field 'Nothing'.
 mkEngineDescription :: EngineDescription
@@ -2853,12 +3820,24 @@ instance ToJSON EngineDescription where
         , ("Labels" .=) <$> engineDescriptionLabels x
         , ("Plugins" .=) <$> engineDescriptionPlugins x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("EngineVersion" .=) (engineDescriptionEngineVersion x)
+        , maybe mempty ("Labels" .=) (engineDescriptionLabels x)
+        , maybe mempty ("Plugins" .=) (engineDescriptionPlugins x)
+        ]
 
 data EngineDescriptionPluginsItem = EngineDescriptionPluginsItem
   { engineDescriptionPluginsItemName :: Maybe Text
   , engineDescriptionPluginsItemType :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EngineDescriptionPluginsItem where
+  rnf x =
+    rnf (engineDescriptionPluginsItemName x)
+    `seq` rnf (engineDescriptionPluginsItemType x)
 
 -- | A 'EngineDescriptionPluginsItem' with every field 'Nothing'.
 mkEngineDescriptionPluginsItem :: EngineDescriptionPluginsItem
@@ -2881,12 +3860,23 @@ instance ToJSON EngineDescriptionPluginsItem where
         [ ("Name" .=) <$> engineDescriptionPluginsItemName x
         , ("Type" .=) <$> engineDescriptionPluginsItemType x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Name" .=) (engineDescriptionPluginsItemName x)
+        , maybe mempty ("Type" .=) (engineDescriptionPluginsItemType x)
+        ]
 
 data ErrorDetail = ErrorDetail
   { errorDetailCode :: Maybe Int
   , errorDetailMessage :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ErrorDetail where
+  rnf x =
+    rnf (errorDetailCode x)
+    `seq` rnf (errorDetailMessage x)
 
 -- | A 'ErrorDetail' with every field 'Nothing'.
 mkErrorDetail :: ErrorDetail
@@ -2909,13 +3899,23 @@ instance ToJSON ErrorDetail where
         [ ("code" .=) <$> errorDetailCode x
         , ("message" .=) <$> errorDetailMessage x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("code" .=) (errorDetailCode x)
+        , maybe mempty ("message" .=) (errorDetailMessage x)
+        ]
 
 -- | Represents an error.
 data ErrorResponse = ErrorResponse
   { -- | The error message.
     errorResponseMessage :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ErrorResponse where
+  rnf x =
+    rnf (errorResponseMessage x)
 
 -- | A 'ErrorResponse' with the required fields given and the others 'Nothing'.
 mkErrorResponse :: Text -> ErrorResponse
@@ -2935,6 +3935,11 @@ instance ToJSON ErrorResponse where
       catMaybes
         [ Just ("message" .= errorResponseMessage x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "message" .= errorResponseMessage x
+        ]
 
 -- | Actor describes something that generates events, like a container, network,
 -- or a volume.
@@ -2944,7 +3949,12 @@ data EventActor = EventActor
   , -- | The ID of the object emitting the event
     eventActorID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EventActor where
+  rnf x =
+    rnf (eventActorAttributes x)
+    `seq` rnf (eventActorID x)
 
 -- | A 'EventActor' with every field 'Nothing'.
 mkEventActor :: EventActor
@@ -2967,6 +3977,12 @@ instance ToJSON EventActor where
         [ ("Attributes" .=) <$> eventActorAttributes x
         , ("ID" .=) <$> eventActorID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Attributes" .=) (eventActorAttributes x)
+        , maybe mempty ("ID" .=) (eventActorID x)
+        ]
 
 -- | EventMessage represents the information an event contains.
 data EventMessage = EventMessage
@@ -2983,7 +3999,16 @@ data EventMessage = EventMessage
   , -- | Timestamp of event, with nanosecond accuracy
     eventMessageTimeNano :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData EventMessage where
+  rnf x =
+    rnf (eventMessageAction x)
+    `seq` rnf (eventMessageActor x)
+    `seq` rnf (eventMessageType x)
+    `seq` rnf (eventMessageScope x)
+    `seq` rnf (eventMessageTime x)
+    `seq` rnf (eventMessageTimeNano x)
 
 -- | A 'EventMessage' with every field 'Nothing'.
 mkEventMessage :: EventMessage
@@ -3018,6 +4043,16 @@ instance ToJSON EventMessage where
         , ("time" .=) <$> eventMessageTime x
         , ("timeNano" .=) <$> eventMessageTimeNano x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Action" .=) (eventMessageAction x)
+        , maybe mempty ("Actor" .=) (eventMessageActor x)
+        , maybe mempty ("Type" .=) (eventMessageType x)
+        , maybe mempty ("scope" .=) (eventMessageScope x)
+        , maybe mempty ("time" .=) (eventMessageTime x)
+        , maybe mempty ("timeNano" .=) (eventMessageTimeNano x)
+        ]
 
 -- | Scope of the event. Engine events are \`local\` scope. Cluster (Swarm)
 -- events are \`swarm\` scope.
@@ -3033,6 +4068,16 @@ data EventMessageScope
 
 instance Eq EventMessageScope where
   a == b = eventMessageScopeToText a == eventMessageScopeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord EventMessageScope where
+  compare = comparing eventMessageScopeToText
+
+instance NFData EventMessageScope where
+  rnf = rnf . eventMessageScopeToText
+
+instance Hashable EventMessageScope where
+  hashWithSalt salt = hashWithSalt salt . eventMessageScopeToText
 
 -- | The value as the API writes it.
 eventMessageScopeToText :: EventMessageScope -> Text
@@ -3053,6 +4098,7 @@ instance FromJSON EventMessageScope where
 
 instance ToJSON EventMessageScope where
   toJSON = String . eventMessageScopeToText
+  toEncoding = toEncoding . eventMessageScopeToText
 
 -- | The type of object emitting the event
 data EventMessageType
@@ -3076,6 +4122,16 @@ data EventMessageType
 
 instance Eq EventMessageType where
   a == b = eventMessageTypeToText a == eventMessageTypeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord EventMessageType where
+  compare = comparing eventMessageTypeToText
+
+instance NFData EventMessageType where
+  rnf = rnf . eventMessageTypeToText
+
+instance Hashable EventMessageType where
+  hashWithSalt salt = hashWithSalt salt . eventMessageTypeToText
 
 -- | The value as the API writes it.
 eventMessageTypeToText :: EventMessageType -> Text
@@ -3114,6 +4170,7 @@ instance FromJSON EventMessageType where
 
 instance ToJSON EventMessageType where
   toJSON = String . eventMessageTypeToText
+  toEncoding = toEncoding . eventMessageTypeToText
 
 data ExecConfig = ExecConfig
   { -- | Attach to \`stderr\` of the exec command.
@@ -3143,7 +4200,21 @@ data ExecConfig = ExecConfig
   , -- | The working directory for the exec process inside the container.
     execConfigWorkingDir :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ExecConfig where
+  rnf x =
+    rnf (execConfigAttachStderr x)
+    `seq` rnf (execConfigAttachStdin x)
+    `seq` rnf (execConfigAttachStdout x)
+    `seq` rnf (execConfigCmd x)
+    `seq` rnf (execConfigConsoleSize x)
+    `seq` rnf (execConfigDetachKeys x)
+    `seq` rnf (execConfigEnv x)
+    `seq` rnf (execConfigPrivileged x)
+    `seq` rnf (execConfigTty x)
+    `seq` rnf (execConfigUser x)
+    `seq` rnf (execConfigWorkingDir x)
 
 -- | A 'ExecConfig' with every field 'Nothing'.
 mkExecConfig :: ExecConfig
@@ -3193,6 +4264,21 @@ instance ToJSON ExecConfig where
         , ("User" .=) <$> execConfigUser x
         , ("WorkingDir" .=) <$> execConfigWorkingDir x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AttachStderr" .=) (execConfigAttachStderr x)
+        , maybe mempty ("AttachStdin" .=) (execConfigAttachStdin x)
+        , maybe mempty ("AttachStdout" .=) (execConfigAttachStdout x)
+        , maybe mempty ("Cmd" .=) (execConfigCmd x)
+        , maybe mempty ("ConsoleSize" .=) (execConfigConsoleSize x)
+        , maybe mempty ("DetachKeys" .=) (execConfigDetachKeys x)
+        , maybe mempty ("Env" .=) (execConfigEnv x)
+        , maybe mempty ("Privileged" .=) (execConfigPrivileged x)
+        , maybe mempty ("Tty" .=) (execConfigTty x)
+        , maybe mempty ("User" .=) (execConfigUser x)
+        , maybe mempty ("WorkingDir" .=) (execConfigWorkingDir x)
+        ]
 
 -- | An exec instance\'s id.
 newtype ExecId = ExecId Text
@@ -3210,6 +4296,13 @@ instance FromJSON ExecId where
 
 instance ToJSON ExecId where
   toJSON = String . execIdToText
+  toEncoding = toEncoding . execIdToText
+
+instance NFData ExecId where
+  rnf (ExecId t) = rnf t
+
+instance Hashable ExecId where
+  hashWithSalt salt (ExecId t) = hashWithSalt salt t
 
 data ExecInspectResponse = ExecInspectResponse
   { execInspectResponseCanRemove :: Maybe Bool
@@ -3225,7 +4318,21 @@ data ExecInspectResponse = ExecInspectResponse
   , execInspectResponseProcessConfig :: Maybe ProcessConfig
   , execInspectResponseRunning :: Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ExecInspectResponse where
+  rnf x =
+    rnf (execInspectResponseCanRemove x)
+    `seq` rnf (execInspectResponseContainerID x)
+    `seq` rnf (execInspectResponseDetachKeys x)
+    `seq` rnf (execInspectResponseExitCode x)
+    `seq` rnf (execInspectResponseID x)
+    `seq` rnf (execInspectResponseOpenStderr x)
+    `seq` rnf (execInspectResponseOpenStdin x)
+    `seq` rnf (execInspectResponseOpenStdout x)
+    `seq` rnf (execInspectResponsePid x)
+    `seq` rnf (execInspectResponseProcessConfig x)
+    `seq` rnf (execInspectResponseRunning x)
 
 -- | A 'ExecInspectResponse' with the required fields given and the others 'Nothing'.
 mkExecInspectResponse :: ContainerId -> ExecId -> Bool -> ExecInspectResponse
@@ -3275,6 +4382,21 @@ instance ToJSON ExecInspectResponse where
         , ("ProcessConfig" .=) <$> execInspectResponseProcessConfig x
         , Just ("Running" .= execInspectResponseRunning x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CanRemove" .=) (execInspectResponseCanRemove x)
+        , "ContainerID" .= execInspectResponseContainerID x
+        , maybe mempty ("DetachKeys" .=) (execInspectResponseDetachKeys x)
+        , maybe mempty ("ExitCode" .=) (execInspectResponseExitCode x)
+        , "ID" .= execInspectResponseID x
+        , maybe mempty ("OpenStderr" .=) (execInspectResponseOpenStderr x)
+        , maybe mempty ("OpenStdin" .=) (execInspectResponseOpenStdin x)
+        , maybe mempty ("OpenStdout" .=) (execInspectResponseOpenStdout x)
+        , maybe mempty ("Pid" .=) (execInspectResponsePid x)
+        , maybe mempty ("ProcessConfig" .=) (execInspectResponseProcessConfig x)
+        , "Running" .= execInspectResponseRunning x
+        ]
 
 data ExecStartConfig = ExecStartConfig
   { -- | Initial console size, as an \`[height, width]\` array.
@@ -3284,7 +4406,13 @@ data ExecStartConfig = ExecStartConfig
   , -- | Allocate a pseudo-TTY.
     execStartConfigTty :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ExecStartConfig where
+  rnf x =
+    rnf (execStartConfigConsoleSize x)
+    `seq` rnf (execStartConfigDetach x)
+    `seq` rnf (execStartConfigTty x)
 
 -- | A 'ExecStartConfig' with every field 'Nothing'.
 mkExecStartConfig :: ExecStartConfig
@@ -3310,6 +4438,13 @@ instance ToJSON ExecStartConfig where
         , ("Detach" .=) <$> execStartConfigDetach x
         , ("Tty" .=) <$> execStartConfigTty x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ConsoleSize" .=) (execStartConfigConsoleSize x)
+        , maybe mempty ("Detach" .=) (execStartConfigDetach x)
+        , maybe mempty ("Tty" .=) (execStartConfigTty x)
+        ]
 
 -- | Change in the container\'s filesystem.
 data FilesystemChange = FilesystemChange
@@ -3317,7 +4452,12 @@ data FilesystemChange = FilesystemChange
   , -- | Path to file or directory that has changed.
     filesystemChangePath :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData FilesystemChange where
+  rnf x =
+    rnf (filesystemChangeKind x)
+    `seq` rnf (filesystemChangePath x)
 
 -- | A 'FilesystemChange' with the required fields given and the others 'Nothing'.
 mkFilesystemChange :: ChangeType -> Text -> FilesystemChange
@@ -3340,6 +4480,12 @@ instance ToJSON FilesystemChange where
         [ Just ("Kind" .= filesystemChangeKind x)
         , Just ("Path" .= filesystemChangePath x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Kind" .= filesystemChangeKind x
+        , "Path" .= filesystemChangePath x
+        ]
 
 -- | User-defined resources can be either Integer resources (e.g, \`SSD=3\`) or
 -- String resources (e.g, \`GPU=UUID1\`).
@@ -3349,7 +4495,12 @@ data GenericResourcesItem = GenericResourcesItem
   { genericResourcesItemDiscreteResourceSpec :: Maybe GenericResourcesItemDiscreteResourceSpec
   , genericResourcesItemNamedResourceSpec :: Maybe GenericResourcesItemNamedResourceSpec
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData GenericResourcesItem where
+  rnf x =
+    rnf (genericResourcesItemDiscreteResourceSpec x)
+    `seq` rnf (genericResourcesItemNamedResourceSpec x)
 
 -- | A 'GenericResourcesItem' with every field 'Nothing'.
 mkGenericResourcesItem :: GenericResourcesItem
@@ -3372,12 +4523,23 @@ instance ToJSON GenericResourcesItem where
         [ ("DiscreteResourceSpec" .=) <$> genericResourcesItemDiscreteResourceSpec x
         , ("NamedResourceSpec" .=) <$> genericResourcesItemNamedResourceSpec x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("DiscreteResourceSpec" .=) (genericResourcesItemDiscreteResourceSpec x)
+        , maybe mempty ("NamedResourceSpec" .=) (genericResourcesItemNamedResourceSpec x)
+        ]
 
 data GenericResourcesItemDiscreteResourceSpec = GenericResourcesItemDiscreteResourceSpec
   { genericResourcesItemDiscreteResourceSpecKind :: Maybe Text
   , genericResourcesItemDiscreteResourceSpecValue :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData GenericResourcesItemDiscreteResourceSpec where
+  rnf x =
+    rnf (genericResourcesItemDiscreteResourceSpecKind x)
+    `seq` rnf (genericResourcesItemDiscreteResourceSpecValue x)
 
 -- | A 'GenericResourcesItemDiscreteResourceSpec' with every field 'Nothing'.
 mkGenericResourcesItemDiscreteResourceSpec :: GenericResourcesItemDiscreteResourceSpec
@@ -3400,12 +4562,23 @@ instance ToJSON GenericResourcesItemDiscreteResourceSpec where
         [ ("Kind" .=) <$> genericResourcesItemDiscreteResourceSpecKind x
         , ("Value" .=) <$> genericResourcesItemDiscreteResourceSpecValue x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Kind" .=) (genericResourcesItemDiscreteResourceSpecKind x)
+        , maybe mempty ("Value" .=) (genericResourcesItemDiscreteResourceSpecValue x)
+        ]
 
 data GenericResourcesItemNamedResourceSpec = GenericResourcesItemNamedResourceSpec
   { genericResourcesItemNamedResourceSpecKind :: Maybe Text
   , genericResourcesItemNamedResourceSpecValue :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData GenericResourcesItemNamedResourceSpec where
+  rnf x =
+    rnf (genericResourcesItemNamedResourceSpecKind x)
+    `seq` rnf (genericResourcesItemNamedResourceSpecValue x)
 
 -- | A 'GenericResourcesItemNamedResourceSpec' with every field 'Nothing'.
 mkGenericResourcesItemNamedResourceSpec :: GenericResourcesItemNamedResourceSpec
@@ -3428,6 +4601,12 @@ instance ToJSON GenericResourcesItemNamedResourceSpec where
         [ ("Kind" .=) <$> genericResourcesItemNamedResourceSpecKind x
         , ("Value" .=) <$> genericResourcesItemNamedResourceSpecValue x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Kind" .=) (genericResourcesItemNamedResourceSpecKind x)
+        , maybe mempty ("Value" .=) (genericResourcesItemNamedResourceSpecValue x)
+        ]
 
 -- | Information about the storage driver used to store the container\'s and
 -- image\'s filesystem.
@@ -3440,7 +4619,12 @@ data GraphDriverData = GraphDriverData
   , -- | Name of the storage driver.
     graphDriverDataName :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData GraphDriverData where
+  rnf x =
+    rnf (graphDriverDataData x)
+    `seq` rnf (graphDriverDataName x)
 
 -- | A 'GraphDriverData' with the required fields given and the others 'Nothing'.
 mkGraphDriverData :: Map Text Text -> Text -> GraphDriverData
@@ -3463,6 +4647,12 @@ instance ToJSON GraphDriverData where
         [ Just ("Data" .= graphDriverDataData x)
         , Just ("Name" .= graphDriverDataName x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Data" .= graphDriverDataData x
+        , "Name" .= graphDriverDataName x
+        ]
 
 -- | Health stores information about the container\'s healthcheck results.
 data Health = Health
@@ -3478,7 +4668,13 @@ data Health = Health
     -- - \"unhealthy\" Unhealthy indicates that the container has a problem
     healthStatus :: Maybe HealthStatus
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Health where
+  rnf x =
+    rnf (healthFailingStreak x)
+    `seq` rnf (healthLog x)
+    `seq` rnf (healthStatus x)
 
 -- | A 'Health' with every field 'Nothing'.
 mkHealth :: Health
@@ -3503,6 +4699,13 @@ instance ToJSON Health where
         [ ("FailingStreak" .=) <$> healthFailingStreak x
         , ("Log" .=) <$> healthLog x
         , ("Status" .=) <$> healthStatus x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("FailingStreak" .=) (healthFailingStreak x)
+        , maybe mempty ("Log" .=) (healthLog x)
+        , maybe mempty ("Status" .=) (healthStatus x)
         ]
 
 -- | A test to perform to check that the container is healthy.
@@ -3542,7 +4745,16 @@ data HealthConfig = HealthConfig
     -- forcibly terminated without a graceful shutdown.
     healthConfigTimeout :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData HealthConfig where
+  rnf x =
+    rnf (healthConfigInterval x)
+    `seq` rnf (healthConfigRetries x)
+    `seq` rnf (healthConfigStartInterval x)
+    `seq` rnf (healthConfigStartPeriod x)
+    `seq` rnf (healthConfigTest x)
+    `seq` rnf (healthConfigTimeout x)
 
 -- | A 'HealthConfig' with every field 'Nothing'.
 mkHealthConfig :: HealthConfig
@@ -3577,6 +4789,16 @@ instance ToJSON HealthConfig where
         , ("Test" .=) <$> healthConfigTest x
         , ("Timeout" .=) <$> healthConfigTimeout x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Interval" .=) (healthConfigInterval x)
+        , maybe mempty ("Retries" .=) (healthConfigRetries x)
+        , maybe mempty ("StartInterval" .=) (healthConfigStartInterval x)
+        , maybe mempty ("StartPeriod" .=) (healthConfigStartPeriod x)
+        , maybe mempty ("Test" .=) (healthConfigTest x)
+        , maybe mempty ("Timeout" .=) (healthConfigTimeout x)
+        ]
 
 -- | Status is one of \`none\`, \`starting\`, \`healthy\` or \`unhealthy\`
 --
@@ -3598,6 +4820,16 @@ data HealthStatus
 
 instance Eq HealthStatus where
   a == b = healthStatusToText a == healthStatusToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord HealthStatus where
+  compare = comparing healthStatusToText
+
+instance NFData HealthStatus where
+  rnf = rnf . healthStatusToText
+
+instance Hashable HealthStatus where
+  hashWithSalt salt = hashWithSalt salt . healthStatusToText
 
 -- | The value as the API writes it.
 healthStatusToText :: HealthStatus -> Text
@@ -3622,6 +4854,7 @@ instance FromJSON HealthStatus where
 
 instance ToJSON HealthStatus where
   toJSON = String . healthStatusToText
+  toEncoding = toEncoding . healthStatusToText
 
 -- | HealthcheckResult stores information about a single run of a healthcheck probe
 data HealthcheckResult = HealthcheckResult
@@ -3641,7 +4874,14 @@ data HealthcheckResult = HealthcheckResult
     -- [RFC 3339](https:\/\/www.ietf.org\/rfc\/rfc3339.txt) format with nano-seconds.
     healthcheckResultStart :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData HealthcheckResult where
+  rnf x =
+    rnf (healthcheckResultEnd x)
+    `seq` rnf (healthcheckResultExitCode x)
+    `seq` rnf (healthcheckResultOutput x)
+    `seq` rnf (healthcheckResultStart x)
 
 -- | A 'HealthcheckResult' with every field 'Nothing'.
 mkHealthcheckResult :: HealthcheckResult
@@ -3669,6 +4909,14 @@ instance ToJSON HealthcheckResult where
         , ("ExitCode" .=) <$> healthcheckResultExitCode x
         , ("Output" .=) <$> healthcheckResultOutput x
         , ("Start" .=) <$> healthcheckResultStart x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("End" .=) (healthcheckResultEnd x)
+        , maybe mempty ("ExitCode" .=) (healthcheckResultExitCode x)
+        , maybe mempty ("Output" .=) (healthcheckResultOutput x)
+        , maybe mempty ("Start" .=) (healthcheckResultStart x)
         ]
 
 -- | Container configuration that depends on the host we are running on
@@ -3950,7 +5198,80 @@ data HostConfig = HostConfig
     -- the form \`\<container name>[:\<ro|rw>]\`.
     hostConfigVolumesFrom :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData HostConfig where
+  rnf x =
+    rnf (hostConfigAnnotations x)
+    `seq` rnf (hostConfigAutoRemove x)
+    `seq` rnf (hostConfigBinds x)
+    `seq` rnf (hostConfigBlkioDeviceReadBps x)
+    `seq` rnf (hostConfigBlkioDeviceReadIOps x)
+    `seq` rnf (hostConfigBlkioDeviceWriteBps x)
+    `seq` rnf (hostConfigBlkioDeviceWriteIOps x)
+    `seq` rnf (hostConfigBlkioWeight x)
+    `seq` rnf (hostConfigBlkioWeightDevice x)
+    `seq` rnf (hostConfigCapAdd x)
+    `seq` rnf (hostConfigCapDrop x)
+    `seq` rnf (hostConfigCgroup x)
+    `seq` rnf (hostConfigCgroupParent x)
+    `seq` rnf (hostConfigCgroupnsMode x)
+    `seq` rnf (hostConfigConsoleSize x)
+    `seq` rnf (hostConfigContainerIDFile x)
+    `seq` rnf (hostConfigCpuCount x)
+    `seq` rnf (hostConfigCpuPercent x)
+    `seq` rnf (hostConfigCpuPeriod x)
+    `seq` rnf (hostConfigCpuQuota x)
+    `seq` rnf (hostConfigCpuRealtimePeriod x)
+    `seq` rnf (hostConfigCpuRealtimeRuntime x)
+    `seq` rnf (hostConfigCpuShares x)
+    `seq` rnf (hostConfigCpusetCpus x)
+    `seq` rnf (hostConfigCpusetMems x)
+    `seq` rnf (hostConfigDeviceCgroupRules x)
+    `seq` rnf (hostConfigDeviceRequests x)
+    `seq` rnf (hostConfigDevices x)
+    `seq` rnf (hostConfigDns x)
+    `seq` rnf (hostConfigDnsOptions x)
+    `seq` rnf (hostConfigDnsSearch x)
+    `seq` rnf (hostConfigExtraHosts x)
+    `seq` rnf (hostConfigGroupAdd x)
+    `seq` rnf (hostConfigIOMaximumBandwidth x)
+    `seq` rnf (hostConfigIOMaximumIOps x)
+    `seq` rnf (hostConfigInit x)
+    `seq` rnf (hostConfigIpcMode x)
+    `seq` rnf (hostConfigIsolation x)
+    `seq` rnf (hostConfigKernelMemoryTCP x)
+    `seq` rnf (hostConfigLinks x)
+    `seq` rnf (hostConfigLogConfig x)
+    `seq` rnf (hostConfigMaskedPaths x)
+    `seq` rnf (hostConfigMemory x)
+    `seq` rnf (hostConfigMemoryReservation x)
+    `seq` rnf (hostConfigMemorySwap x)
+    `seq` rnf (hostConfigMemorySwappiness x)
+    `seq` rnf (hostConfigMounts x)
+    `seq` rnf (hostConfigNanoCpus x)
+    `seq` rnf (hostConfigNetworkMode x)
+    `seq` rnf (hostConfigOomKillDisable x)
+    `seq` rnf (hostConfigOomScoreAdj x)
+    `seq` rnf (hostConfigPidMode x)
+    `seq` rnf (hostConfigPidsLimit x)
+    `seq` rnf (hostConfigPortBindings x)
+    `seq` rnf (hostConfigPrivileged x)
+    `seq` rnf (hostConfigPublishAllPorts x)
+    `seq` rnf (hostConfigReadonlyPaths x)
+    `seq` rnf (hostConfigReadonlyRootfs x)
+    `seq` rnf (hostConfigRestartPolicy x)
+    `seq` rnf (hostConfigRuntime x)
+    `seq` rnf (hostConfigSecurityOpt x)
+    `seq` rnf (hostConfigShmSize x)
+    `seq` rnf (hostConfigStorageOpt x)
+    `seq` rnf (hostConfigSysctls x)
+    `seq` rnf (hostConfigTmpfs x)
+    `seq` rnf (hostConfigUTSMode x)
+    `seq` rnf (hostConfigUlimits x)
+    `seq` rnf (hostConfigUsernsMode x)
+    `seq` rnf (hostConfigVolumeDriver x)
+    `seq` rnf (hostConfigVolumesFrom x)
 
 -- | A 'HostConfig' with every field 'Nothing'.
 mkHostConfig :: HostConfig
@@ -4177,6 +5498,80 @@ instance ToJSON HostConfig where
         , ("VolumeDriver" .=) <$> hostConfigVolumeDriver x
         , ("VolumesFrom" .=) <$> hostConfigVolumesFrom x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Annotations" .=) (hostConfigAnnotations x)
+        , maybe mempty ("AutoRemove" .=) (hostConfigAutoRemove x)
+        , maybe mempty ("Binds" .=) (hostConfigBinds x)
+        , maybe mempty ("BlkioDeviceReadBps" .=) (hostConfigBlkioDeviceReadBps x)
+        , maybe mempty ("BlkioDeviceReadIOps" .=) (hostConfigBlkioDeviceReadIOps x)
+        , maybe mempty ("BlkioDeviceWriteBps" .=) (hostConfigBlkioDeviceWriteBps x)
+        , maybe mempty ("BlkioDeviceWriteIOps" .=) (hostConfigBlkioDeviceWriteIOps x)
+        , maybe mempty ("BlkioWeight" .=) (hostConfigBlkioWeight x)
+        , maybe mempty ("BlkioWeightDevice" .=) (hostConfigBlkioWeightDevice x)
+        , maybe mempty ("CapAdd" .=) (hostConfigCapAdd x)
+        , maybe mempty ("CapDrop" .=) (hostConfigCapDrop x)
+        , maybe mempty ("Cgroup" .=) (hostConfigCgroup x)
+        , maybe mempty ("CgroupParent" .=) (hostConfigCgroupParent x)
+        , maybe mempty ("CgroupnsMode" .=) (hostConfigCgroupnsMode x)
+        , maybe mempty ("ConsoleSize" .=) (hostConfigConsoleSize x)
+        , maybe mempty ("ContainerIDFile" .=) (hostConfigContainerIDFile x)
+        , maybe mempty ("CpuCount" .=) (hostConfigCpuCount x)
+        , maybe mempty ("CpuPercent" .=) (hostConfigCpuPercent x)
+        , maybe mempty ("CpuPeriod" .=) (hostConfigCpuPeriod x)
+        , maybe mempty ("CpuQuota" .=) (hostConfigCpuQuota x)
+        , maybe mempty ("CpuRealtimePeriod" .=) (hostConfigCpuRealtimePeriod x)
+        , maybe mempty ("CpuRealtimeRuntime" .=) (hostConfigCpuRealtimeRuntime x)
+        , maybe mempty ("CpuShares" .=) (hostConfigCpuShares x)
+        , maybe mempty ("CpusetCpus" .=) (hostConfigCpusetCpus x)
+        , maybe mempty ("CpusetMems" .=) (hostConfigCpusetMems x)
+        , maybe mempty ("DeviceCgroupRules" .=) (hostConfigDeviceCgroupRules x)
+        , maybe mempty ("DeviceRequests" .=) (hostConfigDeviceRequests x)
+        , maybe mempty ("Devices" .=) (hostConfigDevices x)
+        , maybe mempty ("Dns" .=) (hostConfigDns x)
+        , maybe mempty ("DnsOptions" .=) (hostConfigDnsOptions x)
+        , maybe mempty ("DnsSearch" .=) (hostConfigDnsSearch x)
+        , maybe mempty ("ExtraHosts" .=) (hostConfigExtraHosts x)
+        , maybe mempty ("GroupAdd" .=) (hostConfigGroupAdd x)
+        , maybe mempty ("IOMaximumBandwidth" .=) (hostConfigIOMaximumBandwidth x)
+        , maybe mempty ("IOMaximumIOps" .=) (hostConfigIOMaximumIOps x)
+        , maybe mempty ("Init" .=) (hostConfigInit x)
+        , maybe mempty ("IpcMode" .=) (hostConfigIpcMode x)
+        , maybe mempty ("Isolation" .=) (hostConfigIsolation x)
+        , maybe mempty ("KernelMemoryTCP" .=) (hostConfigKernelMemoryTCP x)
+        , maybe mempty ("Links" .=) (hostConfigLinks x)
+        , maybe mempty ("LogConfig" .=) (hostConfigLogConfig x)
+        , maybe mempty ("MaskedPaths" .=) (hostConfigMaskedPaths x)
+        , maybe mempty ("Memory" .=) (hostConfigMemory x)
+        , maybe mempty ("MemoryReservation" .=) (hostConfigMemoryReservation x)
+        , maybe mempty ("MemorySwap" .=) (hostConfigMemorySwap x)
+        , maybe mempty ("MemorySwappiness" .=) (hostConfigMemorySwappiness x)
+        , maybe mempty ("Mounts" .=) (hostConfigMounts x)
+        , maybe mempty ("NanoCpus" .=) (hostConfigNanoCpus x)
+        , maybe mempty ("NetworkMode" .=) (hostConfigNetworkMode x)
+        , maybe mempty ("OomKillDisable" .=) (hostConfigOomKillDisable x)
+        , maybe mempty ("OomScoreAdj" .=) (hostConfigOomScoreAdj x)
+        , maybe mempty ("PidMode" .=) (hostConfigPidMode x)
+        , maybe mempty ("PidsLimit" .=) (hostConfigPidsLimit x)
+        , maybe mempty ("PortBindings" .=) (hostConfigPortBindings x)
+        , maybe mempty ("Privileged" .=) (hostConfigPrivileged x)
+        , maybe mempty ("PublishAllPorts" .=) (hostConfigPublishAllPorts x)
+        , maybe mempty ("ReadonlyPaths" .=) (hostConfigReadonlyPaths x)
+        , maybe mempty ("ReadonlyRootfs" .=) (hostConfigReadonlyRootfs x)
+        , maybe mempty ("RestartPolicy" .=) (hostConfigRestartPolicy x)
+        , maybe mempty ("Runtime" .=) (hostConfigRuntime x)
+        , maybe mempty ("SecurityOpt" .=) (hostConfigSecurityOpt x)
+        , maybe mempty ("ShmSize" .=) (hostConfigShmSize x)
+        , maybe mempty ("StorageOpt" .=) (hostConfigStorageOpt x)
+        , maybe mempty ("Sysctls" .=) (hostConfigSysctls x)
+        , maybe mempty ("Tmpfs" .=) (hostConfigTmpfs x)
+        , maybe mempty ("UTSMode" .=) (hostConfigUTSMode x)
+        , maybe mempty ("Ulimits" .=) (hostConfigUlimits x)
+        , maybe mempty ("UsernsMode" .=) (hostConfigUsernsMode x)
+        , maybe mempty ("VolumeDriver" .=) (hostConfigVolumeDriver x)
+        , maybe mempty ("VolumesFrom" .=) (hostConfigVolumesFrom x)
+        ]
 
 -- | cgroup namespace mode for the container. Possible values are:
 --
@@ -4198,6 +5593,16 @@ data HostConfigCgroupnsMode
 instance Eq HostConfigCgroupnsMode where
   a == b = hostConfigCgroupnsModeToText a == hostConfigCgroupnsModeToText b
 
+-- | By the values' text, as '==' compares them.
+instance Ord HostConfigCgroupnsMode where
+  compare = comparing hostConfigCgroupnsModeToText
+
+instance NFData HostConfigCgroupnsMode where
+  rnf = rnf . hostConfigCgroupnsModeToText
+
+instance Hashable HostConfigCgroupnsMode where
+  hashWithSalt salt = hashWithSalt salt . hostConfigCgroupnsModeToText
+
 -- | The value as the API writes it.
 hostConfigCgroupnsModeToText :: HostConfigCgroupnsMode -> Text
 hostConfigCgroupnsModeToText x = case x of
@@ -4217,6 +5622,7 @@ instance FromJSON HostConfigCgroupnsMode where
 
 instance ToJSON HostConfigCgroupnsMode where
   toJSON = String . hostConfigCgroupnsModeToText
+  toEncoding = toEncoding . hostConfigCgroupnsModeToText
 
 -- | Isolation technology of the container. (Windows only)
 data HostConfigIsolation
@@ -4233,6 +5639,16 @@ data HostConfigIsolation
 
 instance Eq HostConfigIsolation where
   a == b = hostConfigIsolationToText a == hostConfigIsolationToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord HostConfigIsolation where
+  compare = comparing hostConfigIsolationToText
+
+instance NFData HostConfigIsolation where
+  rnf = rnf . hostConfigIsolationToText
+
+instance Hashable HostConfigIsolation where
+  hashWithSalt salt = hashWithSalt salt . hostConfigIsolationToText
 
 -- | The value as the API writes it.
 hostConfigIsolationToText :: HostConfigIsolation -> Text
@@ -4257,13 +5673,19 @@ instance FromJSON HostConfigIsolation where
 
 instance ToJSON HostConfigIsolation where
   toJSON = String . hostConfigIsolationToText
+  toEncoding = toEncoding . hostConfigIsolationToText
 
 -- | The logging configuration for this container
 data HostConfigLogConfig = HostConfigLogConfig
   { hostConfigLogConfigConfig :: Maybe (Map Text Text)
   , hostConfigLogConfigType :: Maybe HostConfigLogConfigType
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData HostConfigLogConfig where
+  rnf x =
+    rnf (hostConfigLogConfigConfig x)
+    `seq` rnf (hostConfigLogConfigType x)
 
 -- | A 'HostConfigLogConfig' with every field 'Nothing'.
 mkHostConfigLogConfig :: HostConfigLogConfig
@@ -4286,6 +5708,12 @@ instance ToJSON HostConfigLogConfig where
         [ ("Config" .=) <$> hostConfigLogConfigConfig x
         , ("Type" .=) <$> hostConfigLogConfigType x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Config" .=) (hostConfigLogConfigConfig x)
+        , maybe mempty ("Type" .=) (hostConfigLogConfigType x)
+        ]
 
 data HostConfigLogConfigType
   = HostConfigLogConfigTypeJsonFile
@@ -4306,6 +5734,16 @@ data HostConfigLogConfigType
 
 instance Eq HostConfigLogConfigType where
   a == b = hostConfigLogConfigTypeToText a == hostConfigLogConfigTypeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord HostConfigLogConfigType where
+  compare = comparing hostConfigLogConfigTypeToText
+
+instance NFData HostConfigLogConfigType where
+  rnf = rnf . hostConfigLogConfigTypeToText
+
+instance Hashable HostConfigLogConfigType where
+  hashWithSalt salt = hashWithSalt salt . hostConfigLogConfigTypeToText
 
 -- | The value as the API writes it.
 hostConfigLogConfigTypeToText :: HostConfigLogConfigType -> Text
@@ -4340,6 +5778,7 @@ instance FromJSON HostConfigLogConfigType where
 
 instance ToJSON HostConfigLogConfigType where
   toJSON = String . hostConfigLogConfigTypeToText
+  toEncoding = toEncoding . hostConfigLogConfigTypeToText
 
 data IPAM = IPAM
   { -- | List of IPAM configuration options, specified as a map:
@@ -4353,7 +5792,13 @@ data IPAM = IPAM
   , -- | Driver-specific options, specified as a map.
     ipamOptions :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData IPAM where
+  rnf x =
+    rnf (ipamConfig x)
+    `seq` rnf (ipamDriver x)
+    `seq` rnf (ipamOptions x)
 
 -- | A 'IPAM' with every field 'Nothing'.
 mkIPAM :: IPAM
@@ -4379,6 +5824,13 @@ instance ToJSON IPAM where
         , ("Driver" .=) <$> ipamDriver x
         , ("Options" .=) <$> ipamOptions x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Config" .=) (ipamConfig x)
+        , maybe mempty ("Driver" .=) (ipamDriver x)
+        , maybe mempty ("Options" .=) (ipamOptions x)
+        ]
 
 data IPAMConfig = IPAMConfig
   { ipamConfigAuxiliaryAddresses :: Maybe (Map Text Text)
@@ -4386,7 +5838,14 @@ data IPAMConfig = IPAMConfig
   , ipamConfigIPRange :: Maybe Text
   , ipamConfigSubnet :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData IPAMConfig where
+  rnf x =
+    rnf (ipamConfigAuxiliaryAddresses x)
+    `seq` rnf (ipamConfigGateway x)
+    `seq` rnf (ipamConfigIPRange x)
+    `seq` rnf (ipamConfigSubnet x)
 
 -- | A 'IPAMConfig' with every field 'Nothing'.
 mkIPAMConfig :: IPAMConfig
@@ -4415,13 +5874,25 @@ instance ToJSON IPAMConfig where
         , ("IPRange" .=) <$> ipamConfigIPRange x
         , ("Subnet" .=) <$> ipamConfigSubnet x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AuxiliaryAddresses" .=) (ipamConfigAuxiliaryAddresses x)
+        , maybe mempty ("Gateway" .=) (ipamConfigGateway x)
+        , maybe mempty ("IPRange" .=) (ipamConfigIPRange x)
+        , maybe mempty ("Subnet" .=) (ipamConfigSubnet x)
+        ]
 
 -- | Response to an API call that returns just an Id
 data IdResponse = IdResponse
   { -- | The id of the newly created object.
     idResponseId :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData IdResponse where
+  rnf x =
+    rnf (idResponseId x)
 
 -- | A 'IdResponse' with the required fields given and the others 'Nothing'.
 mkIdResponse :: Text -> IdResponse
@@ -4440,6 +5911,11 @@ instance ToJSON IdResponse where
     object $
       catMaybes
         [ Just ("Id" .= idResponseId x)
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Id" .= idResponseId x
         ]
 
 -- | Configuration of the image. These fields are used as defaults
@@ -4553,7 +6029,35 @@ data ImageConfig = ImageConfig
   , -- | The working directory for commands to run in.
     imageConfigWorkingDir :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageConfig where
+  rnf x =
+    rnf (imageConfigArgsEscaped x)
+    `seq` rnf (imageConfigAttachStderr x)
+    `seq` rnf (imageConfigAttachStdin x)
+    `seq` rnf (imageConfigAttachStdout x)
+    `seq` rnf (imageConfigCmd x)
+    `seq` rnf (imageConfigDomainname x)
+    `seq` rnf (imageConfigEntrypoint x)
+    `seq` rnf (imageConfigEnv x)
+    `seq` rnf (imageConfigExposedPorts x)
+    `seq` rnf (imageConfigHealthcheck x)
+    `seq` rnf (imageConfigHostname x)
+    `seq` rnf (imageConfigImage x)
+    `seq` rnf (imageConfigLabels x)
+    `seq` rnf (imageConfigMacAddress x)
+    `seq` rnf (imageConfigNetworkDisabled x)
+    `seq` rnf (imageConfigOnBuild x)
+    `seq` rnf (imageConfigOpenStdin x)
+    `seq` rnf (imageConfigShell x)
+    `seq` rnf (imageConfigStdinOnce x)
+    `seq` rnf (imageConfigStopSignal x)
+    `seq` rnf (imageConfigStopTimeout x)
+    `seq` rnf (imageConfigTty x)
+    `seq` rnf (imageConfigUser x)
+    `seq` rnf (imageConfigVolumes x)
+    `seq` rnf (imageConfigWorkingDir x)
 
 -- | A 'ImageConfig' with every field 'Nothing'.
 mkImageConfig :: ImageConfig
@@ -4645,6 +6149,35 @@ instance ToJSON ImageConfig where
         , ("Volumes" .=) <$> imageConfigVolumes x
         , ("WorkingDir" .=) <$> imageConfigWorkingDir x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ArgsEscaped" .=) (imageConfigArgsEscaped x)
+        , maybe mempty ("AttachStderr" .=) (imageConfigAttachStderr x)
+        , maybe mempty ("AttachStdin" .=) (imageConfigAttachStdin x)
+        , maybe mempty ("AttachStdout" .=) (imageConfigAttachStdout x)
+        , maybe mempty ("Cmd" .=) (imageConfigCmd x)
+        , maybe mempty ("Domainname" .=) (imageConfigDomainname x)
+        , maybe mempty ("Entrypoint" .=) (imageConfigEntrypoint x)
+        , maybe mempty ("Env" .=) (imageConfigEnv x)
+        , maybe mempty ("ExposedPorts" .=) (imageConfigExposedPorts x)
+        , maybe mempty ("Healthcheck" .=) (imageConfigHealthcheck x)
+        , maybe mempty ("Hostname" .=) (imageConfigHostname x)
+        , maybe mempty ("Image" .=) (imageConfigImage x)
+        , maybe mempty ("Labels" .=) (imageConfigLabels x)
+        , maybe mempty ("MacAddress" .=) (imageConfigMacAddress x)
+        , maybe mempty ("NetworkDisabled" .=) (imageConfigNetworkDisabled x)
+        , maybe mempty ("OnBuild" .=) (imageConfigOnBuild x)
+        , maybe mempty ("OpenStdin" .=) (imageConfigOpenStdin x)
+        , maybe mempty ("Shell" .=) (imageConfigShell x)
+        , maybe mempty ("StdinOnce" .=) (imageConfigStdinOnce x)
+        , maybe mempty ("StopSignal" .=) (imageConfigStopSignal x)
+        , maybe mempty ("StopTimeout" .=) (imageConfigStopTimeout x)
+        , maybe mempty ("Tty" .=) (imageConfigTty x)
+        , maybe mempty ("User" .=) (imageConfigUser x)
+        , maybe mempty ("Volumes" .=) (imageConfigVolumes x)
+        , maybe mempty ("WorkingDir" .=) (imageConfigWorkingDir x)
+        ]
 
 data ImageDeleteResponseItem = ImageDeleteResponseItem
   { -- | The image ID of an image that was deleted
@@ -4652,7 +6185,12 @@ data ImageDeleteResponseItem = ImageDeleteResponseItem
   , -- | The image ID of an image that was untagged
     imageDeleteResponseItemUntagged :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageDeleteResponseItem where
+  rnf x =
+    rnf (imageDeleteResponseItemDeleted x)
+    `seq` rnf (imageDeleteResponseItemUntagged x)
 
 -- | A 'ImageDeleteResponseItem' with every field 'Nothing'.
 mkImageDeleteResponseItem :: ImageDeleteResponseItem
@@ -4675,6 +6213,12 @@ instance ToJSON ImageDeleteResponseItem where
         [ ("Deleted" .=) <$> imageDeleteResponseItemDeleted x
         , ("Untagged" .=) <$> imageDeleteResponseItemUntagged x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Deleted" .=) (imageDeleteResponseItemDeleted x)
+        , maybe mempty ("Untagged" .=) (imageDeleteResponseItemUntagged x)
+        ]
 
 -- | individual image layer information in response to ImageHistory operation
 data ImageHistoryResponseItem = ImageHistoryResponseItem
@@ -4685,7 +6229,16 @@ data ImageHistoryResponseItem = ImageHistoryResponseItem
   , imageHistoryResponseItemSize :: Int64
   , imageHistoryResponseItemTags :: [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageHistoryResponseItem where
+  rnf x =
+    rnf (imageHistoryResponseItemComment x)
+    `seq` rnf (imageHistoryResponseItemCreated x)
+    `seq` rnf (imageHistoryResponseItemCreatedBy x)
+    `seq` rnf (imageHistoryResponseItemId x)
+    `seq` rnf (imageHistoryResponseItemSize x)
+    `seq` rnf (imageHistoryResponseItemTags x)
 
 -- | A 'ImageHistoryResponseItem' with the required fields given and the others 'Nothing'.
 mkImageHistoryResponseItem :: Text -> Int64 -> Text -> Text -> Int64 -> [Text] -> ImageHistoryResponseItem
@@ -4720,12 +6273,26 @@ instance ToJSON ImageHistoryResponseItem where
         , Just ("Size" .= imageHistoryResponseItemSize x)
         , Just ("Tags" .= imageHistoryResponseItemTags x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Comment" .= imageHistoryResponseItemComment x
+        , "Created" .= imageHistoryResponseItemCreated x
+        , "CreatedBy" .= imageHistoryResponseItemCreatedBy x
+        , "Id" .= imageHistoryResponseItemId x
+        , "Size" .= imageHistoryResponseItemSize x
+        , "Tags" .= imageHistoryResponseItemTags x
+        ]
 
 -- | Image ID or Digest
 data ImageID = ImageID
   { imageIDID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageID where
+  rnf x =
+    rnf (imageIDID x)
 
 -- | A 'ImageID' with every field 'Nothing'.
 mkImageID :: ImageID
@@ -4744,6 +6311,11 @@ instance ToJSON ImageID where
     object $
       catMaybes
         [ ("ID" .=) <$> imageIDID x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ID" .=) (imageIDID x)
         ]
 
 -- | Information about an image in the local image cache.
@@ -4822,7 +6394,29 @@ data ImageInspect = ImageInspect
   , -- | CPU architecture variant (presently ARM-only).
     imageInspectVariant :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageInspect where
+  rnf x =
+    rnf (imageInspectArchitecture x)
+    `seq` rnf (imageInspectAuthor x)
+    `seq` rnf (imageInspectComment x)
+    `seq` rnf (imageInspectConfig x)
+    `seq` rnf (imageInspectContainer x)
+    `seq` rnf (imageInspectContainerConfig x)
+    `seq` rnf (imageInspectCreated x)
+    `seq` rnf (imageInspectDockerVersion x)
+    `seq` rnf (imageInspectGraphDriver x)
+    `seq` rnf (imageInspectId x)
+    `seq` rnf (imageInspectMetadata x)
+    `seq` rnf (imageInspectOs x)
+    `seq` rnf (imageInspectOsVersion x)
+    `seq` rnf (imageInspectParent x)
+    `seq` rnf (imageInspectRepoDigests x)
+    `seq` rnf (imageInspectRepoTags x)
+    `seq` rnf (imageInspectRootFS x)
+    `seq` rnf (imageInspectSize x)
+    `seq` rnf (imageInspectVariant x)
 
 -- | A 'ImageInspect' with the required fields given and the others 'Nothing'.
 mkImageInspect :: Text -> ImageRef -> Text -> ImageInspect
@@ -4896,6 +6490,29 @@ instance ToJSON ImageInspect where
         , ("Size" .=) <$> imageInspectSize x
         , ("Variant" .=) <$> imageInspectVariant x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Architecture" .= imageInspectArchitecture x
+        , maybe mempty ("Author" .=) (imageInspectAuthor x)
+        , maybe mempty ("Comment" .=) (imageInspectComment x)
+        , maybe mempty ("Config" .=) (imageInspectConfig x)
+        , maybe mempty ("Container" .=) (imageInspectContainer x)
+        , maybe mempty ("ContainerConfig" .=) (imageInspectContainerConfig x)
+        , maybe mempty ("Created" .=) (imageInspectCreated x)
+        , maybe mempty ("DockerVersion" .=) (imageInspectDockerVersion x)
+        , maybe mempty ("GraphDriver" .=) (imageInspectGraphDriver x)
+        , "Id" .= imageInspectId x
+        , maybe mempty ("Metadata" .=) (imageInspectMetadata x)
+        , "Os" .= imageInspectOs x
+        , maybe mempty ("OsVersion" .=) (imageInspectOsVersion x)
+        , maybe mempty ("Parent" .=) (imageInspectParent x)
+        , maybe mempty ("RepoDigests" .=) (imageInspectRepoDigests x)
+        , maybe mempty ("RepoTags" .=) (imageInspectRepoTags x)
+        , maybe mempty ("RootFS" .=) (imageInspectRootFS x)
+        , maybe mempty ("Size" .=) (imageInspectSize x)
+        , maybe mempty ("Variant" .=) (imageInspectVariant x)
+        ]
 
 -- | Additional metadata of the image in the local cache. This information
 -- is local to the daemon, and not part of the image itself.
@@ -4907,7 +6524,11 @@ data ImageInspectMetadata = ImageInspectMetadata
     -- and omitted otherwise.
     imageInspectMetadataLastTagTime :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageInspectMetadata where
+  rnf x =
+    rnf (imageInspectMetadataLastTagTime x)
 
 -- | A 'ImageInspectMetadata' with every field 'Nothing'.
 mkImageInspectMetadata :: ImageInspectMetadata
@@ -4927,13 +6548,23 @@ instance ToJSON ImageInspectMetadata where
       catMaybes
         [ ("LastTagTime" .=) <$> imageInspectMetadataLastTagTime x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("LastTagTime" .=) (imageInspectMetadataLastTagTime x)
+        ]
 
 -- | Information about the image\'s RootFS, including the layer IDs.
 data ImageInspectRootFS = ImageInspectRootFS
   { imageInspectRootFSLayers :: Maybe [Text]
   , imageInspectRootFSType :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageInspectRootFS where
+  rnf x =
+    rnf (imageInspectRootFSLayers x)
+    `seq` rnf (imageInspectRootFSType x)
 
 -- | A 'ImageInspectRootFS' with the required fields given and the others 'Nothing'.
 mkImageInspectRootFS :: Text -> ImageInspectRootFS
@@ -4956,6 +6587,12 @@ instance ToJSON ImageInspectRootFS where
         [ ("Layers" .=) <$> imageInspectRootFSLayers x
         , Just ("Type" .= imageInspectRootFSType x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Layers" .=) (imageInspectRootFSLayers x)
+        , "Type" .= imageInspectRootFSType x
+        ]
 
 data ImagePruneResponse = ImagePruneResponse
   { -- | Images that were deleted
@@ -4963,7 +6600,12 @@ data ImagePruneResponse = ImagePruneResponse
   , -- | Disk space reclaimed in bytes
     imagePruneResponseSpaceReclaimed :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImagePruneResponse where
+  rnf x =
+    rnf (imagePruneResponseImagesDeleted x)
+    `seq` rnf (imagePruneResponseSpaceReclaimed x)
 
 -- | A 'ImagePruneResponse' with every field 'Nothing'.
 mkImagePruneResponse :: ImagePruneResponse
@@ -4986,6 +6628,12 @@ instance ToJSON ImagePruneResponse where
         [ ("ImagesDeleted" .=) <$> imagePruneResponseImagesDeleted x
         , ("SpaceReclaimed" .=) <$> imagePruneResponseSpaceReclaimed x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ImagesDeleted" .=) (imagePruneResponseImagesDeleted x)
+        , maybe mempty ("SpaceReclaimed" .=) (imagePruneResponseSpaceReclaimed x)
+        ]
 
 -- | An image\'s name, as \@alpine:3\@, or its id.
 newtype ImageRef = ImageRef Text
@@ -5003,6 +6651,13 @@ instance FromJSON ImageRef where
 
 instance ToJSON ImageRef where
   toJSON = String . imageRefToText
+  toEncoding = toEncoding . imageRefToText
+
+instance NFData ImageRef where
+  rnf (ImageRef t) = rnf t
+
+instance Hashable ImageRef where
+  hashWithSalt salt (ImageRef t) = hashWithSalt salt t
 
 data ImageSearchResponseItem = ImageSearchResponseItem
   { imageSearchResponseItemDescription :: Maybe Text
@@ -5017,7 +6672,15 @@ data ImageSearchResponseItem = ImageSearchResponseItem
   , imageSearchResponseItemName :: Maybe Text
   , imageSearchResponseItemStarCount :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageSearchResponseItem where
+  rnf x =
+    rnf (imageSearchResponseItemDescription x)
+    `seq` rnf (imageSearchResponseItemIsAutomated x)
+    `seq` rnf (imageSearchResponseItemIsOfficial x)
+    `seq` rnf (imageSearchResponseItemName x)
+    `seq` rnf (imageSearchResponseItemStarCount x)
 
 -- | A 'ImageSearchResponseItem' with every field 'Nothing'.
 mkImageSearchResponseItem :: ImageSearchResponseItem
@@ -5048,6 +6711,15 @@ instance ToJSON ImageSearchResponseItem where
         , ("is_official" .=) <$> imageSearchResponseItemIsOfficial x
         , ("name" .=) <$> imageSearchResponseItemName x
         , ("star_count" .=) <$> imageSearchResponseItemStarCount x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("description" .=) (imageSearchResponseItemDescription x)
+        , maybe mempty ("is_automated" .=) (imageSearchResponseItemIsAutomated x)
+        , maybe mempty ("is_official" .=) (imageSearchResponseItemIsOfficial x)
+        , maybe mempty ("name" .=) (imageSearchResponseItemName x)
+        , maybe mempty ("star_count" .=) (imageSearchResponseItemStarCount x)
         ]
 
 data ImageSummary = ImageSummary
@@ -5101,7 +6773,19 @@ data ImageSummary = ImageSummary
   , -- | Total size of the image including all layers it is composed of.
     imageSummarySize :: Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ImageSummary where
+  rnf x =
+    rnf (imageSummaryContainers x)
+    `seq` rnf (imageSummaryCreated x)
+    `seq` rnf (imageSummaryId x)
+    `seq` rnf (imageSummaryLabels x)
+    `seq` rnf (imageSummaryParentId x)
+    `seq` rnf (imageSummaryRepoDigests x)
+    `seq` rnf (imageSummaryRepoTags x)
+    `seq` rnf (imageSummarySharedSize x)
+    `seq` rnf (imageSummarySize x)
 
 -- | A 'ImageSummary' with the required fields given and the others 'Nothing'.
 mkImageSummary :: Int -> Int -> ImageRef -> Map Text Text -> Text -> [Text] -> [Text] -> Int64 -> Int64 -> ImageSummary
@@ -5145,6 +6829,19 @@ instance ToJSON ImageSummary where
         , Just ("SharedSize" .= imageSummarySharedSize x)
         , Just ("Size" .= imageSummarySize x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Containers" .= imageSummaryContainers x
+        , "Created" .= imageSummaryCreated x
+        , "Id" .= imageSummaryId x
+        , "Labels" .= imageSummaryLabels x
+        , "ParentId" .= imageSummaryParentId x
+        , "RepoDigests" .= imageSummaryRepoDigests x
+        , "RepoTags" .= imageSummaryRepoTags x
+        , "SharedSize" .= imageSummarySharedSize x
+        , "Size" .= imageSummarySize x
+        ]
 
 -- | IndexInfo contains information about a registry.
 data IndexInfo = IndexInfo
@@ -5168,7 +6865,14 @@ data IndexInfo = IndexInfo
     -- > trusted CAs instead of enabling this option.
     indexInfoSecure :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData IndexInfo where
+  rnf x =
+    rnf (indexInfoMirrors x)
+    `seq` rnf (indexInfoName x)
+    `seq` rnf (indexInfoOfficial x)
+    `seq` rnf (indexInfoSecure x)
 
 -- | A 'IndexInfo' with every field 'Nothing'.
 mkIndexInfo :: IndexInfo
@@ -5197,6 +6901,14 @@ instance ToJSON IndexInfo where
         , ("Official" .=) <$> indexInfoOfficial x
         , ("Secure" .=) <$> indexInfoSecure x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Mirrors" .=) (indexInfoMirrors x)
+        , maybe mempty ("Name" .=) (indexInfoName x)
+        , maybe mempty ("Official" .=) (indexInfoOfficial x)
+        , maybe mempty ("Secure" .=) (indexInfoSecure x)
+        ]
 
 -- | JoinTokens contains the tokens workers and managers need to join the swarm.
 data JoinTokens = JoinTokens
@@ -5205,7 +6917,12 @@ data JoinTokens = JoinTokens
   , -- | The token workers can use to join the swarm.
     joinTokensWorker :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData JoinTokens where
+  rnf x =
+    rnf (joinTokensManager x)
+    `seq` rnf (joinTokensWorker x)
 
 -- | A 'JoinTokens' with every field 'Nothing'.
 mkJoinTokens :: JoinTokens
@@ -5228,6 +6945,12 @@ instance ToJSON JoinTokens where
         [ ("Manager" .=) <$> joinTokensManager x
         , ("Worker" .=) <$> joinTokensWorker x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Manager" .=) (joinTokensManager x)
+        , maybe mempty ("Worker" .=) (joinTokensWorker x)
+        ]
 
 -- | An object describing a limit on resources which can be requested by a task.
 data Limit = Limit
@@ -5236,7 +6959,13 @@ data Limit = Limit
   , -- | Limits the maximum number of PIDs in the container. Set \`0\` for unlimited.
     limitPids :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Limit where
+  rnf x =
+    rnf (limitMemoryBytes x)
+    `seq` rnf (limitNanoCPUs x)
+    `seq` rnf (limitPids x)
 
 -- | A 'Limit' with every field 'Nothing'.
 mkLimit :: Limit
@@ -5262,6 +6991,13 @@ instance ToJSON Limit where
         , ("NanoCPUs" .=) <$> limitNanoCPUs x
         , ("Pids" .=) <$> limitPids x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("MemoryBytes" .=) (limitMemoryBytes x)
+        , maybe mempty ("NanoCPUs" .=) (limitNanoCPUs x)
+        , maybe mempty ("Pids" .=) (limitPids x)
+        ]
 
 -- | Current local status of this node.
 data LocalNodeState
@@ -5280,6 +7016,16 @@ data LocalNodeState
 
 instance Eq LocalNodeState where
   a == b = localNodeStateToText a == localNodeStateToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord LocalNodeState where
+  compare = comparing localNodeStateToText
+
+instance NFData LocalNodeState where
+  rnf = rnf . localNodeStateToText
+
+instance Hashable LocalNodeState where
+  hashWithSalt salt = hashWithSalt salt . localNodeStateToText
 
 -- | The value as the API writes it.
 localNodeStateToText :: LocalNodeState -> Text
@@ -5308,6 +7054,7 @@ instance FromJSON LocalNodeState where
 
 instance ToJSON LocalNodeState where
   toJSON = String . localNodeStateToText
+  toEncoding = toEncoding . localNodeStateToText
 
 -- | ManagerStatus represents the status of a manager.
 --
@@ -5319,7 +7066,13 @@ data ManagerStatus = ManagerStatus
   , managerStatusLeader :: Maybe Bool
   , managerStatusReachability :: Maybe Reachability
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ManagerStatus where
+  rnf x =
+    rnf (managerStatusAddr x)
+    `seq` rnf (managerStatusLeader x)
+    `seq` rnf (managerStatusReachability x)
 
 -- | A 'ManagerStatus' with every field 'Nothing'.
 mkManagerStatus :: ManagerStatus
@@ -5344,6 +7097,13 @@ instance ToJSON ManagerStatus where
         [ ("Addr" .=) <$> managerStatusAddr x
         , ("Leader" .=) <$> managerStatusLeader x
         , ("Reachability" .=) <$> managerStatusReachability x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Addr" .=) (managerStatusAddr x)
+        , maybe mempty ("Leader" .=) (managerStatusLeader x)
+        , maybe mempty ("Reachability" .=) (managerStatusReachability x)
         ]
 
 data Mount = Mount
@@ -5375,7 +7135,18 @@ data Mount = Mount
   , -- | Optional configuration for the \`volume\` type.
     mountVolumeOptions :: Maybe MountVolumeOptions
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Mount where
+  rnf x =
+    rnf (mountBindOptions x)
+    `seq` rnf (mountConsistency x)
+    `seq` rnf (mountReadOnly x)
+    `seq` rnf (mountSource x)
+    `seq` rnf (mountTarget x)
+    `seq` rnf (mountTmpfsOptions x)
+    `seq` rnf (mountType x)
+    `seq` rnf (mountVolumeOptions x)
 
 -- | A 'Mount' with every field 'Nothing'.
 mkMount :: Mount
@@ -5416,6 +7187,18 @@ instance ToJSON Mount where
         , ("Type" .=) <$> mountType x
         , ("VolumeOptions" .=) <$> mountVolumeOptions x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("BindOptions" .=) (mountBindOptions x)
+        , maybe mempty ("Consistency" .=) (mountConsistency x)
+        , maybe mempty ("ReadOnly" .=) (mountReadOnly x)
+        , maybe mempty ("Source" .=) (mountSource x)
+        , maybe mempty ("Target" .=) (mountTarget x)
+        , maybe mempty ("TmpfsOptions" .=) (mountTmpfsOptions x)
+        , maybe mempty ("Type" .=) (mountType x)
+        , maybe mempty ("VolumeOptions" .=) (mountVolumeOptions x)
+        ]
 
 -- | Optional configuration for the \`bind\` type.
 data MountBindOptions = MountBindOptions
@@ -5431,7 +7214,15 @@ data MountBindOptions = MountBindOptions
     -- (unless NonRecursive is set to true in conjunction).
     mountBindOptionsReadOnlyNonRecursive :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData MountBindOptions where
+  rnf x =
+    rnf (mountBindOptionsCreateMountpoint x)
+    `seq` rnf (mountBindOptionsNonRecursive x)
+    `seq` rnf (mountBindOptionsPropagation x)
+    `seq` rnf (mountBindOptionsReadOnlyForceRecursive x)
+    `seq` rnf (mountBindOptionsReadOnlyNonRecursive x)
 
 -- | A 'MountBindOptions' with every field 'Nothing'.
 mkMountBindOptions :: MountBindOptions
@@ -5463,6 +7254,15 @@ instance ToJSON MountBindOptions where
         , ("ReadOnlyForceRecursive" .=) <$> mountBindOptionsReadOnlyForceRecursive x
         , ("ReadOnlyNonRecursive" .=) <$> mountBindOptionsReadOnlyNonRecursive x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreateMountpoint" .=) (mountBindOptionsCreateMountpoint x)
+        , maybe mempty ("NonRecursive" .=) (mountBindOptionsNonRecursive x)
+        , maybe mempty ("Propagation" .=) (mountBindOptionsPropagation x)
+        , maybe mempty ("ReadOnlyForceRecursive" .=) (mountBindOptionsReadOnlyForceRecursive x)
+        , maybe mempty ("ReadOnlyNonRecursive" .=) (mountBindOptionsReadOnlyNonRecursive x)
+        ]
 
 -- | A propagation mode with the value \`[r]private\`, \`[r]shared\`, or \`[r]slave\`.
 data MountBindOptionsPropagation
@@ -5481,6 +7281,16 @@ data MountBindOptionsPropagation
 
 instance Eq MountBindOptionsPropagation where
   a == b = mountBindOptionsPropagationToText a == mountBindOptionsPropagationToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord MountBindOptionsPropagation where
+  compare = comparing mountBindOptionsPropagationToText
+
+instance NFData MountBindOptionsPropagation where
+  rnf = rnf . mountBindOptionsPropagationToText
+
+instance Hashable MountBindOptionsPropagation where
+  hashWithSalt salt = hashWithSalt salt . mountBindOptionsPropagationToText
 
 -- | The value as the API writes it.
 mountBindOptionsPropagationToText :: MountBindOptionsPropagation -> Text
@@ -5509,6 +7319,7 @@ instance FromJSON MountBindOptionsPropagation where
 
 instance ToJSON MountBindOptionsPropagation where
   toJSON = String . mountBindOptionsPropagationToText
+  toEncoding = toEncoding . mountBindOptionsPropagationToText
 
 -- | MountPoint represents a mount point configuration inside the container.
 -- This is used for reporting the mountpoints in use by a container.
@@ -5548,7 +7359,18 @@ data MountPoint = MountPoint
     -- - \`volume\` a docker volume with the given \`Name\`.
     mountPointType :: Maybe MountType
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData MountPoint where
+  rnf x =
+    rnf (mountPointDestination x)
+    `seq` rnf (mountPointDriver x)
+    `seq` rnf (mountPointMode x)
+    `seq` rnf (mountPointName x)
+    `seq` rnf (mountPointPropagation x)
+    `seq` rnf (mountPointRW x)
+    `seq` rnf (mountPointSource x)
+    `seq` rnf (mountPointType x)
 
 -- | A 'MountPoint' with every field 'Nothing'.
 mkMountPoint :: MountPoint
@@ -5589,6 +7411,18 @@ instance ToJSON MountPoint where
         , ("Source" .=) <$> mountPointSource x
         , ("Type" .=) <$> mountPointType x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Destination" .=) (mountPointDestination x)
+        , maybe mempty ("Driver" .=) (mountPointDriver x)
+        , maybe mempty ("Mode" .=) (mountPointMode x)
+        , maybe mempty ("Name" .=) (mountPointName x)
+        , maybe mempty ("Propagation" .=) (mountPointPropagation x)
+        , maybe mempty ("RW" .=) (mountPointRW x)
+        , maybe mempty ("Source" .=) (mountPointSource x)
+        , maybe mempty ("Type" .=) (mountPointType x)
+        ]
 
 -- | Optional configuration for the \`tmpfs\` type.
 data MountTmpfsOptions = MountTmpfsOptions
@@ -5599,7 +7433,12 @@ data MountTmpfsOptions = MountTmpfsOptions
   , -- | The size for the tmpfs mount in bytes.
     mountTmpfsOptionsSizeBytes :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData MountTmpfsOptions where
+  rnf x =
+    rnf (mountTmpfsOptionsMode x)
+    `seq` rnf (mountTmpfsOptionsSizeBytes x)
 
 -- | A 'MountTmpfsOptions' with every field 'Nothing'.
 mkMountTmpfsOptions :: MountTmpfsOptions
@@ -5621,6 +7460,12 @@ instance ToJSON MountTmpfsOptions where
       catMaybes
         [ ("Mode" .=) <$> mountTmpfsOptionsMode x
         , ("SizeBytes" .=) <$> mountTmpfsOptionsSizeBytes x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Mode" .=) (mountTmpfsOptionsMode x)
+        , maybe mempty ("SizeBytes" .=) (mountTmpfsOptionsSizeBytes x)
         ]
 
 -- | The mount type. Available types:
@@ -5645,6 +7490,16 @@ data MountType
 
 instance Eq MountType where
   a == b = mountTypeToText a == mountTypeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord MountType where
+  compare = comparing mountTypeToText
+
+instance NFData MountType where
+  rnf = rnf . mountTypeToText
+
+instance Hashable MountType where
+  hashWithSalt salt = hashWithSalt salt . mountTypeToText
 
 -- | The value as the API writes it.
 mountTypeToText :: MountType -> Text
@@ -5671,6 +7526,7 @@ instance FromJSON MountType where
 
 instance ToJSON MountType where
   toJSON = String . mountTypeToText
+  toEncoding = toEncoding . mountTypeToText
 
 -- | Optional configuration for the \`volume\` type.
 data MountVolumeOptions = MountVolumeOptions
@@ -5681,7 +7537,13 @@ data MountVolumeOptions = MountVolumeOptions
   , -- | Populate volume with data from the target.
     mountVolumeOptionsNoCopy :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData MountVolumeOptions where
+  rnf x =
+    rnf (mountVolumeOptionsDriverConfig x)
+    `seq` rnf (mountVolumeOptionsLabels x)
+    `seq` rnf (mountVolumeOptionsNoCopy x)
 
 -- | A 'MountVolumeOptions' with every field 'Nothing'.
 mkMountVolumeOptions :: MountVolumeOptions
@@ -5707,6 +7569,13 @@ instance ToJSON MountVolumeOptions where
         , ("Labels" .=) <$> mountVolumeOptionsLabels x
         , ("NoCopy" .=) <$> mountVolumeOptionsNoCopy x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("DriverConfig" .=) (mountVolumeOptionsDriverConfig x)
+        , maybe mempty ("Labels" .=) (mountVolumeOptionsLabels x)
+        , maybe mempty ("NoCopy" .=) (mountVolumeOptionsNoCopy x)
+        ]
 
 -- | Map of driver specific options
 data MountVolumeOptionsDriverConfig = MountVolumeOptionsDriverConfig
@@ -5715,7 +7584,12 @@ data MountVolumeOptionsDriverConfig = MountVolumeOptionsDriverConfig
   , -- | key\/value map of driver specific options.
     mountVolumeOptionsDriverConfigOptions :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData MountVolumeOptionsDriverConfig where
+  rnf x =
+    rnf (mountVolumeOptionsDriverConfigName x)
+    `seq` rnf (mountVolumeOptionsDriverConfigOptions x)
 
 -- | A 'MountVolumeOptionsDriverConfig' with every field 'Nothing'.
 mkMountVolumeOptionsDriverConfig :: MountVolumeOptionsDriverConfig
@@ -5737,6 +7611,12 @@ instance ToJSON MountVolumeOptionsDriverConfig where
       catMaybes
         [ ("Name" .=) <$> mountVolumeOptionsDriverConfigName x
         , ("Options" .=) <$> mountVolumeOptionsDriverConfigOptions x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Name" .=) (mountVolumeOptionsDriverConfigName x)
+        , maybe mempty ("Options" .=) (mountVolumeOptionsDriverConfigOptions x)
         ]
 
 data Network = Network
@@ -5780,7 +7660,26 @@ data Network = Network
     -- or \`local\` for machine level)
     networkScope :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Network where
+  rnf x =
+    rnf (networkAttachable x)
+    `seq` rnf (networkConfigFrom x)
+    `seq` rnf (networkConfigOnly x)
+    `seq` rnf (networkContainers x)
+    `seq` rnf (networkCreated x)
+    `seq` rnf (networkDriver x)
+    `seq` rnf (networkEnableIPv6 x)
+    `seq` rnf (networkIPAM x)
+    `seq` rnf (networkId x)
+    `seq` rnf (networkIngress x)
+    `seq` rnf (networkInternal x)
+    `seq` rnf (networkLabels x)
+    `seq` rnf (networkName x)
+    `seq` rnf (networkOptions x)
+    `seq` rnf (networkPeers x)
+    `seq` rnf (networkScope x)
 
 -- | A 'Network' with the required fields given and the others 'Nothing'.
 mkNetwork :: Text -> Text -> NetworkId -> Text -> Text -> Network
@@ -5845,6 +7744,26 @@ instance ToJSON Network where
         , ("Peers" .=) <$> networkPeers x
         , Just ("Scope" .= networkScope x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Attachable" .=) (networkAttachable x)
+        , maybe mempty ("ConfigFrom" .=) (networkConfigFrom x)
+        , maybe mempty ("ConfigOnly" .=) (networkConfigOnly x)
+        , maybe mempty ("Containers" .=) (networkContainers x)
+        , "Created" .= networkCreated x
+        , "Driver" .= networkDriver x
+        , maybe mempty ("EnableIPv6" .=) (networkEnableIPv6 x)
+        , maybe mempty ("IPAM" .=) (networkIPAM x)
+        , "Id" .= networkId x
+        , maybe mempty ("Ingress" .=) (networkIngress x)
+        , maybe mempty ("Internal" .=) (networkInternal x)
+        , maybe mempty ("Labels" .=) (networkLabels x)
+        , "Name" .= networkName x
+        , maybe mempty ("Options" .=) (networkOptions x)
+        , maybe mempty ("Peers" .=) (networkPeers x)
+        , "Scope" .= networkScope x
+        ]
 
 -- | Specifies how a task is attached to a network, and the addresses the
 -- task was assigned on that network.
@@ -5855,7 +7774,12 @@ data NetworkAttachment = NetworkAttachment
     networkAttachmentAddresses :: Maybe [Text]
   , networkAttachmentNetwork :: Maybe Network
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkAttachment where
+  rnf x =
+    rnf (networkAttachmentAddresses x)
+    `seq` rnf (networkAttachmentNetwork x)
 
 -- | A 'NetworkAttachment' with every field 'Nothing'.
 mkNetworkAttachment :: NetworkAttachment
@@ -5878,6 +7802,12 @@ instance ToJSON NetworkAttachment where
         [ ("Addresses" .=) <$> networkAttachmentAddresses x
         , ("Network" .=) <$> networkAttachmentNetwork x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Addresses" .=) (networkAttachmentAddresses x)
+        , maybe mempty ("Network" .=) (networkAttachmentNetwork x)
+        ]
 
 -- | Specifies how a service should be attached to a particular network.
 data NetworkAttachmentConfig = NetworkAttachmentConfig
@@ -5888,7 +7818,13 @@ data NetworkAttachmentConfig = NetworkAttachmentConfig
   , -- | The target network for attachment. Must be a network name or ID.
     networkAttachmentConfigTarget :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkAttachmentConfig where
+  rnf x =
+    rnf (networkAttachmentConfigAliases x)
+    `seq` rnf (networkAttachmentConfigDriverOpts x)
+    `seq` rnf (networkAttachmentConfigTarget x)
 
 -- | A 'NetworkAttachmentConfig' with every field 'Nothing'.
 mkNetworkAttachmentConfig :: NetworkAttachmentConfig
@@ -5914,13 +7850,25 @@ instance ToJSON NetworkAttachmentConfig where
         , ("DriverOpts" .=) <$> networkAttachmentConfigDriverOpts x
         , ("Target" .=) <$> networkAttachmentConfigTarget x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Aliases" .=) (networkAttachmentConfigAliases x)
+        , maybe mempty ("DriverOpts" .=) (networkAttachmentConfigDriverOpts x)
+        , maybe mempty ("Target" .=) (networkAttachmentConfigTarget x)
+        ]
 
 data NetworkConnectRequest = NetworkConnectRequest
   { -- | The ID or name of the container to connect to the network.
     networkConnectRequestContainer :: Maybe Text
   , networkConnectRequestEndpointConfig :: Maybe EndpointSettings
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkConnectRequest where
+  rnf x =
+    rnf (networkConnectRequestContainer x)
+    `seq` rnf (networkConnectRequestEndpointConfig x)
 
 -- | A 'NetworkConnectRequest' with every field 'Nothing'.
 mkNetworkConnectRequest :: NetworkConnectRequest
@@ -5943,6 +7891,12 @@ instance ToJSON NetworkConnectRequest where
         [ ("Container" .=) <$> networkConnectRequestContainer x
         , ("EndpointConfig" .=) <$> networkConnectRequestEndpointConfig x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Container" .=) (networkConnectRequestContainer x)
+        , maybe mempty ("EndpointConfig" .=) (networkConnectRequestEndpointConfig x)
+        ]
 
 data NetworkContainer = NetworkContainer
   { networkContainerEndpointID :: Maybe Text
@@ -5951,7 +7905,15 @@ data NetworkContainer = NetworkContainer
   , networkContainerMacAddress :: Maybe Text
   , networkContainerName :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkContainer where
+  rnf x =
+    rnf (networkContainerEndpointID x)
+    `seq` rnf (networkContainerIPv4Address x)
+    `seq` rnf (networkContainerIPv6Address x)
+    `seq` rnf (networkContainerMacAddress x)
+    `seq` rnf (networkContainerName x)
 
 -- | A 'NetworkContainer' with every field 'Nothing'.
 mkNetworkContainer :: NetworkContainer
@@ -5982,6 +7944,15 @@ instance ToJSON NetworkContainer where
         , ("IPv6Address" .=) <$> networkContainerIPv6Address x
         , ("MacAddress" .=) <$> networkContainerMacAddress x
         , ("Name" .=) <$> networkContainerName x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("EndpointID" .=) (networkContainerEndpointID x)
+        , maybe mempty ("IPv4Address" .=) (networkContainerIPv4Address x)
+        , maybe mempty ("IPv6Address" .=) (networkContainerIPv6Address x)
+        , maybe mempty ("MacAddress" .=) (networkContainerMacAddress x)
+        , maybe mempty ("Name" .=) (networkContainerName x)
         ]
 
 data NetworkCreateRequest = NetworkCreateRequest
@@ -6020,7 +7991,23 @@ data NetworkCreateRequest = NetworkCreateRequest
     -- or \`local\` for machine level).
     networkCreateRequestScope :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkCreateRequest where
+  rnf x =
+    rnf (networkCreateRequestAttachable x)
+    `seq` rnf (networkCreateRequestCheckDuplicate x)
+    `seq` rnf (networkCreateRequestConfigFrom x)
+    `seq` rnf (networkCreateRequestConfigOnly x)
+    `seq` rnf (networkCreateRequestDriver x)
+    `seq` rnf (networkCreateRequestEnableIPv6 x)
+    `seq` rnf (networkCreateRequestIPAM x)
+    `seq` rnf (networkCreateRequestIngress x)
+    `seq` rnf (networkCreateRequestInternal x)
+    `seq` rnf (networkCreateRequestLabels x)
+    `seq` rnf (networkCreateRequestName x)
+    `seq` rnf (networkCreateRequestOptions x)
+    `seq` rnf (networkCreateRequestScope x)
 
 -- | A 'NetworkCreateRequest' with the required fields given and the others 'Nothing'.
 mkNetworkCreateRequest :: Text -> NetworkCreateRequest
@@ -6076,13 +8063,35 @@ instance ToJSON NetworkCreateRequest where
         , ("Options" .=) <$> networkCreateRequestOptions x
         , ("Scope" .=) <$> networkCreateRequestScope x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Attachable" .=) (networkCreateRequestAttachable x)
+        , maybe mempty ("CheckDuplicate" .=) (networkCreateRequestCheckDuplicate x)
+        , maybe mempty ("ConfigFrom" .=) (networkCreateRequestConfigFrom x)
+        , maybe mempty ("ConfigOnly" .=) (networkCreateRequestConfigOnly x)
+        , maybe mempty ("Driver" .=) (networkCreateRequestDriver x)
+        , maybe mempty ("EnableIPv6" .=) (networkCreateRequestEnableIPv6 x)
+        , maybe mempty ("IPAM" .=) (networkCreateRequestIPAM x)
+        , maybe mempty ("Ingress" .=) (networkCreateRequestIngress x)
+        , maybe mempty ("Internal" .=) (networkCreateRequestInternal x)
+        , maybe mempty ("Labels" .=) (networkCreateRequestLabels x)
+        , "Name" .= networkCreateRequestName x
+        , maybe mempty ("Options" .=) (networkCreateRequestOptions x)
+        , maybe mempty ("Scope" .=) (networkCreateRequestScope x)
+        ]
 
 data NetworkCreateResponse = NetworkCreateResponse
   { -- | The ID of the created network.
     networkCreateResponseId :: NetworkId
   , networkCreateResponseWarning :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkCreateResponse where
+  rnf x =
+    rnf (networkCreateResponseId x)
+    `seq` rnf (networkCreateResponseWarning x)
 
 -- | A 'NetworkCreateResponse' with the required fields given and the others 'Nothing'.
 mkNetworkCreateResponse :: NetworkId -> NetworkCreateResponse
@@ -6105,6 +8114,12 @@ instance ToJSON NetworkCreateResponse where
         [ Just ("Id" .= networkCreateResponseId x)
         , ("Warning" .=) <$> networkCreateResponseWarning x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Id" .= networkCreateResponseId x
+        , maybe mempty ("Warning" .=) (networkCreateResponseWarning x)
+        ]
 
 data NetworkDisconnectRequest = NetworkDisconnectRequest
   { -- | The ID or name of the container to disconnect from the network.
@@ -6112,7 +8127,12 @@ data NetworkDisconnectRequest = NetworkDisconnectRequest
   , -- | Force the container to disconnect from the network.
     networkDisconnectRequestForce :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkDisconnectRequest where
+  rnf x =
+    rnf (networkDisconnectRequestContainer x)
+    `seq` rnf (networkDisconnectRequestForce x)
 
 -- | A 'NetworkDisconnectRequest' with every field 'Nothing'.
 mkNetworkDisconnectRequest :: NetworkDisconnectRequest
@@ -6135,6 +8155,12 @@ instance ToJSON NetworkDisconnectRequest where
         [ ("Container" .=) <$> networkDisconnectRequestContainer x
         , ("Force" .=) <$> networkDisconnectRequestForce x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Container" .=) (networkDisconnectRequestContainer x)
+        , maybe mempty ("Force" .=) (networkDisconnectRequestForce x)
+        ]
 
 -- | A network\'s id, or its name.
 newtype NetworkId = NetworkId Text
@@ -6152,12 +8178,23 @@ instance FromJSON NetworkId where
 
 instance ToJSON NetworkId where
   toJSON = String . networkIdToText
+  toEncoding = toEncoding . networkIdToText
+
+instance NFData NetworkId where
+  rnf (NetworkId t) = rnf t
+
+instance Hashable NetworkId where
+  hashWithSalt salt (NetworkId t) = hashWithSalt salt t
 
 data NetworkPruneResponse = NetworkPruneResponse
   { -- | Networks that were deleted
     networkPruneResponseNetworksDeleted :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkPruneResponse where
+  rnf x =
+    rnf (networkPruneResponseNetworksDeleted x)
 
 -- | A 'NetworkPruneResponse' with every field 'Nothing'.
 mkNetworkPruneResponse :: NetworkPruneResponse
@@ -6176,6 +8213,11 @@ instance ToJSON NetworkPruneResponse where
     object $
       catMaybes
         [ ("NetworksDeleted" .=) <$> networkPruneResponseNetworksDeleted x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("NetworksDeleted" .=) (networkPruneResponseNetworksDeleted x)
         ]
 
 -- | NetworkSettings exposes the network settings in the API
@@ -6286,7 +8328,28 @@ data NetworkSettings = NetworkSettings
   , -- | Deprecated: This field is never set and will be removed in a future release.
     networkSettingsSecondaryIPv6Addresses :: Maybe [Address]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkSettings where
+  rnf x =
+    rnf (networkSettingsBridge x)
+    `seq` rnf (networkSettingsEndpointID x)
+    `seq` rnf (networkSettingsGateway x)
+    `seq` rnf (networkSettingsGlobalIPv6Address x)
+    `seq` rnf (networkSettingsGlobalIPv6PrefixLen x)
+    `seq` rnf (networkSettingsHairpinMode x)
+    `seq` rnf (networkSettingsIPAddress x)
+    `seq` rnf (networkSettingsIPPrefixLen x)
+    `seq` rnf (networkSettingsIPv6Gateway x)
+    `seq` rnf (networkSettingsLinkLocalIPv6Address x)
+    `seq` rnf (networkSettingsLinkLocalIPv6PrefixLen x)
+    `seq` rnf (networkSettingsMacAddress x)
+    `seq` rnf (networkSettingsNetworks x)
+    `seq` rnf (networkSettingsPorts x)
+    `seq` rnf (networkSettingsSandboxID x)
+    `seq` rnf (networkSettingsSandboxKey x)
+    `seq` rnf (networkSettingsSecondaryIPAddresses x)
+    `seq` rnf (networkSettingsSecondaryIPv6Addresses x)
 
 -- | A 'NetworkSettings' with every field 'Nothing'.
 mkNetworkSettings :: NetworkSettings
@@ -6357,6 +8420,28 @@ instance ToJSON NetworkSettings where
         , ("SecondaryIPAddresses" .=) <$> networkSettingsSecondaryIPAddresses x
         , ("SecondaryIPv6Addresses" .=) <$> networkSettingsSecondaryIPv6Addresses x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Bridge" .=) (networkSettingsBridge x)
+        , maybe mempty ("EndpointID" .=) (networkSettingsEndpointID x)
+        , maybe mempty ("Gateway" .=) (networkSettingsGateway x)
+        , maybe mempty ("GlobalIPv6Address" .=) (networkSettingsGlobalIPv6Address x)
+        , maybe mempty ("GlobalIPv6PrefixLen" .=) (networkSettingsGlobalIPv6PrefixLen x)
+        , maybe mempty ("HairpinMode" .=) (networkSettingsHairpinMode x)
+        , maybe mempty ("IPAddress" .=) (networkSettingsIPAddress x)
+        , maybe mempty ("IPPrefixLen" .=) (networkSettingsIPPrefixLen x)
+        , maybe mempty ("IPv6Gateway" .=) (networkSettingsIPv6Gateway x)
+        , maybe mempty ("LinkLocalIPv6Address" .=) (networkSettingsLinkLocalIPv6Address x)
+        , maybe mempty ("LinkLocalIPv6PrefixLen" .=) (networkSettingsLinkLocalIPv6PrefixLen x)
+        , maybe mempty ("MacAddress" .=) (networkSettingsMacAddress x)
+        , maybe mempty ("Networks" .=) (networkSettingsNetworks x)
+        , maybe mempty ("Ports" .=) (networkSettingsPorts x)
+        , maybe mempty ("SandboxID" .=) (networkSettingsSandboxID x)
+        , maybe mempty ("SandboxKey" .=) (networkSettingsSandboxKey x)
+        , maybe mempty ("SecondaryIPAddresses" .=) (networkSettingsSecondaryIPAddresses x)
+        , maybe mempty ("SecondaryIPv6Addresses" .=) (networkSettingsSecondaryIPv6Addresses x)
+        ]
 
 -- | NetworkingConfig represents the container\'s networking configuration for
 -- each of its interfaces.
@@ -6368,7 +8453,11 @@ data NetworkingConfig = NetworkingConfig
     -- network with no particular endpoint configuration.
     networkingConfigEndpointsConfig :: Maybe (Map Text EndpointSettings)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NetworkingConfig where
+  rnf x =
+    rnf (networkingConfigEndpointsConfig x)
 
 -- | A 'NetworkingConfig' with every field 'Nothing'.
 mkNetworkingConfig :: NetworkingConfig
@@ -6388,6 +8477,11 @@ instance ToJSON NetworkingConfig where
       catMaybes
         [ ("EndpointsConfig" .=) <$> networkingConfigEndpointsConfig x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("EndpointsConfig" .=) (networkingConfigEndpointsConfig x)
+        ]
 
 data Node = Node
   { -- | Date and time at which the node was added to the swarm in
@@ -6403,7 +8497,18 @@ data Node = Node
     nodeUpdatedAt :: Maybe Text
   , nodeVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Node where
+  rnf x =
+    rnf (nodeCreatedAt x)
+    `seq` rnf (nodeDescription x)
+    `seq` rnf (nodeID x)
+    `seq` rnf (nodeManagerStatus x)
+    `seq` rnf (nodeSpec x)
+    `seq` rnf (nodeStatus x)
+    `seq` rnf (nodeUpdatedAt x)
+    `seq` rnf (nodeVersion x)
 
 -- | A 'Node' with every field 'Nothing'.
 mkNode :: Node
@@ -6444,6 +8549,18 @@ instance ToJSON Node where
         , ("UpdatedAt" .=) <$> nodeUpdatedAt x
         , ("Version" .=) <$> nodeVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (nodeCreatedAt x)
+        , maybe mempty ("Description" .=) (nodeDescription x)
+        , maybe mempty ("ID" .=) (nodeID x)
+        , maybe mempty ("ManagerStatus" .=) (nodeManagerStatus x)
+        , maybe mempty ("Spec" .=) (nodeSpec x)
+        , maybe mempty ("Status" .=) (nodeStatus x)
+        , maybe mempty ("UpdatedAt" .=) (nodeUpdatedAt x)
+        , maybe mempty ("Version" .=) (nodeVersion x)
+        ]
 
 -- | NodeDescription encapsulates the properties of the Node as reported by the
 -- agent.
@@ -6454,7 +8571,15 @@ data NodeDescription = NodeDescription
   , nodeDescriptionResources :: Maybe ResourceObject
   , nodeDescriptionTLSInfo :: Maybe TLSInfo
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NodeDescription where
+  rnf x =
+    rnf (nodeDescriptionEngine x)
+    `seq` rnf (nodeDescriptionHostname x)
+    `seq` rnf (nodeDescriptionPlatform x)
+    `seq` rnf (nodeDescriptionResources x)
+    `seq` rnf (nodeDescriptionTLSInfo x)
 
 -- | A 'NodeDescription' with every field 'Nothing'.
 mkNodeDescription :: NodeDescription
@@ -6486,6 +8611,15 @@ instance ToJSON NodeDescription where
         , ("Resources" .=) <$> nodeDescriptionResources x
         , ("TLSInfo" .=) <$> nodeDescriptionTLSInfo x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Engine" .=) (nodeDescriptionEngine x)
+        , maybe mempty ("Hostname" .=) (nodeDescriptionHostname x)
+        , maybe mempty ("Platform" .=) (nodeDescriptionPlatform x)
+        , maybe mempty ("Resources" .=) (nodeDescriptionResources x)
+        , maybe mempty ("TLSInfo" .=) (nodeDescriptionTLSInfo x)
+        ]
 
 -- | A swarm node\'s id, or its name.
 newtype NodeId = NodeId Text
@@ -6503,6 +8637,13 @@ instance FromJSON NodeId where
 
 instance ToJSON NodeId where
   toJSON = String . nodeIdToText
+  toEncoding = toEncoding . nodeIdToText
+
+instance NFData NodeId where
+  rnf (NodeId t) = rnf t
+
+instance Hashable NodeId where
+  hashWithSalt salt (NodeId t) = hashWithSalt salt t
 
 data NodeSpec = NodeSpec
   { -- | Availability of the node.
@@ -6514,7 +8655,14 @@ data NodeSpec = NodeSpec
   , -- | Role of the node.
     nodeSpecRole :: Maybe NodeSpecRole
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NodeSpec where
+  rnf x =
+    rnf (nodeSpecAvailability x)
+    `seq` rnf (nodeSpecLabels x)
+    `seq` rnf (nodeSpecName x)
+    `seq` rnf (nodeSpecRole x)
 
 -- | A 'NodeSpec' with every field 'Nothing'.
 mkNodeSpec :: NodeSpec
@@ -6543,6 +8691,14 @@ instance ToJSON NodeSpec where
         , ("Name" .=) <$> nodeSpecName x
         , ("Role" .=) <$> nodeSpecRole x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Availability" .=) (nodeSpecAvailability x)
+        , maybe mempty ("Labels" .=) (nodeSpecLabels x)
+        , maybe mempty ("Name" .=) (nodeSpecName x)
+        , maybe mempty ("Role" .=) (nodeSpecRole x)
+        ]
 
 -- | Availability of the node.
 data NodeSpecAvailability
@@ -6558,6 +8714,16 @@ data NodeSpecAvailability
 
 instance Eq NodeSpecAvailability where
   a == b = nodeSpecAvailabilityToText a == nodeSpecAvailabilityToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord NodeSpecAvailability where
+  compare = comparing nodeSpecAvailabilityToText
+
+instance NFData NodeSpecAvailability where
+  rnf = rnf . nodeSpecAvailabilityToText
+
+instance Hashable NodeSpecAvailability where
+  hashWithSalt salt = hashWithSalt salt . nodeSpecAvailabilityToText
 
 -- | The value as the API writes it.
 nodeSpecAvailabilityToText :: NodeSpecAvailability -> Text
@@ -6580,6 +8746,7 @@ instance FromJSON NodeSpecAvailability where
 
 instance ToJSON NodeSpecAvailability where
   toJSON = String . nodeSpecAvailabilityToText
+  toEncoding = toEncoding . nodeSpecAvailabilityToText
 
 -- | Role of the node.
 data NodeSpecRole
@@ -6594,6 +8761,16 @@ data NodeSpecRole
 
 instance Eq NodeSpecRole where
   a == b = nodeSpecRoleToText a == nodeSpecRoleToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord NodeSpecRole where
+  compare = comparing nodeSpecRoleToText
+
+instance NFData NodeSpecRole where
+  rnf = rnf . nodeSpecRoleToText
+
+instance Hashable NodeSpecRole where
+  hashWithSalt salt = hashWithSalt salt . nodeSpecRoleToText
 
 -- | The value as the API writes it.
 nodeSpecRoleToText :: NodeSpecRole -> Text
@@ -6614,6 +8791,7 @@ instance FromJSON NodeSpecRole where
 
 instance ToJSON NodeSpecRole where
   toJSON = String . nodeSpecRoleToText
+  toEncoding = toEncoding . nodeSpecRoleToText
 
 -- | NodeState represents the state of a node.
 data NodeState
@@ -6630,6 +8808,16 @@ data NodeState
 
 instance Eq NodeState where
   a == b = nodeStateToText a == nodeStateToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord NodeState where
+  compare = comparing nodeStateToText
+
+instance NFData NodeState where
+  rnf = rnf . nodeStateToText
+
+instance Hashable NodeState where
+  hashWithSalt salt = hashWithSalt salt . nodeStateToText
 
 -- | The value as the API writes it.
 nodeStateToText :: NodeState -> Text
@@ -6654,6 +8842,7 @@ instance FromJSON NodeState where
 
 instance ToJSON NodeState where
   toJSON = String . nodeStateToText
+  toEncoding = toEncoding . nodeStateToText
 
 -- | NodeStatus represents the status of a node.
 --
@@ -6664,7 +8853,13 @@ data NodeStatus = NodeStatus
   , nodeStatusMessage :: Maybe Text
   , nodeStatusState :: Maybe NodeState
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData NodeStatus where
+  rnf x =
+    rnf (nodeStatusAddr x)
+    `seq` rnf (nodeStatusMessage x)
+    `seq` rnf (nodeStatusState x)
 
 -- | A 'NodeStatus' with every field 'Nothing'.
 mkNodeStatus :: NodeStatus
@@ -6690,6 +8885,13 @@ instance ToJSON NodeStatus where
         , ("Message" .=) <$> nodeStatusMessage x
         , ("State" .=) <$> nodeStatusState x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Addr" .=) (nodeStatusAddr x)
+        , maybe mempty ("Message" .=) (nodeStatusMessage x)
+        , maybe mempty ("State" .=) (nodeStatusState x)
+        ]
 
 -- | A descriptor struct containing digest, media type, and size, as defined in
 -- the [OCI Content Descriptors Specification](https:\/\/github.com\/opencontainers\/image-spec\/blob\/v1.0.1\/descriptor.md).
@@ -6701,7 +8903,13 @@ data OCIDescriptor = OCIDescriptor
   , -- | The size in bytes of the blob.
     ociDescriptorSize :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData OCIDescriptor where
+  rnf x =
+    rnf (ociDescriptorDigest x)
+    `seq` rnf (ociDescriptorMediaType x)
+    `seq` rnf (ociDescriptorSize x)
 
 -- | A 'OCIDescriptor' with every field 'Nothing'.
 mkOCIDescriptor :: OCIDescriptor
@@ -6727,6 +8935,13 @@ instance ToJSON OCIDescriptor where
         , ("mediaType" .=) <$> ociDescriptorMediaType x
         , ("size" .=) <$> ociDescriptorSize x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("digest" .=) (ociDescriptorDigest x)
+        , maybe mempty ("mediaType" .=) (ociDescriptorMediaType x)
+        , maybe mempty ("size" .=) (ociDescriptorSize x)
+        ]
 
 -- | Describes the platform which the image in the manifest runs on, as defined
 -- in the [OCI Image Index Specification](https:\/\/github.com\/opencontainers\/image-spec\/blob\/v1.0.1\/image-index.md).
@@ -6745,7 +8960,15 @@ data OCIPlatform = OCIPlatform
     -- specify ARMv7 when architecture is \`arm\`.
     ociPlatformVariant :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData OCIPlatform where
+  rnf x =
+    rnf (ociPlatformArchitecture x)
+    `seq` rnf (ociPlatformOs x)
+    `seq` rnf (ociPlatformOsFeatures x)
+    `seq` rnf (ociPlatformOsVersion x)
+    `seq` rnf (ociPlatformVariant x)
 
 -- | A 'OCIPlatform' with every field 'Nothing'.
 mkOCIPlatform :: OCIPlatform
@@ -6777,6 +9000,15 @@ instance ToJSON OCIPlatform where
         , ("os.version" .=) <$> ociPlatformOsVersion x
         , ("variant" .=) <$> ociPlatformVariant x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("architecture" .=) (ociPlatformArchitecture x)
+        , maybe mempty ("os" .=) (ociPlatformOs x)
+        , maybe mempty ("os.features" .=) (ociPlatformOsFeatures x)
+        , maybe mempty ("os.version" .=) (ociPlatformOsVersion x)
+        , maybe mempty ("variant" .=) (ociPlatformVariant x)
+        ]
 
 -- | The version number of the object such as node, service, etc. This is needed
 -- to avoid conflicting writes. The client must send the version number along
@@ -6791,7 +9023,11 @@ instance ToJSON OCIPlatform where
 data ObjectVersion = ObjectVersion
   { objectVersionIndex :: Maybe Word64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ObjectVersion where
+  rnf x =
+    rnf (objectVersionIndex x)
 
 -- | A 'ObjectVersion' with every field 'Nothing'.
 mkObjectVersion :: ObjectVersion
@@ -6811,6 +9047,11 @@ instance ToJSON ObjectVersion where
       catMaybes
         [ ("Index" .=) <$> objectVersionIndex x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Index" .=) (objectVersionIndex x)
+        ]
 
 -- | PeerInfo represents one peer of an overlay network.
 data PeerInfo = PeerInfo
@@ -6819,7 +9060,12 @@ data PeerInfo = PeerInfo
   , -- | ID of the peer-node in the Swarm cluster.
     peerInfoName :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PeerInfo where
+  rnf x =
+    rnf (peerInfoIP x)
+    `seq` rnf (peerInfoName x)
 
 -- | A 'PeerInfo' with every field 'Nothing'.
 mkPeerInfo :: PeerInfo
@@ -6842,6 +9088,12 @@ instance ToJSON PeerInfo where
         [ ("IP" .=) <$> peerInfoIP x
         , ("Name" .=) <$> peerInfoName x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("IP" .=) (peerInfoIP x)
+        , maybe mempty ("Name" .=) (peerInfoName x)
+        ]
 
 -- | Represents a peer-node in the swarm
 data PeerNode = PeerNode
@@ -6850,7 +9102,12 @@ data PeerNode = PeerNode
   , -- | Unique identifier of for this node in the swarm.
     peerNodeNodeID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PeerNode where
+  rnf x =
+    rnf (peerNodeAddr x)
+    `seq` rnf (peerNodeNodeID x)
 
 -- | A 'PeerNode' with every field 'Nothing'.
 mkPeerNode :: PeerNode
@@ -6873,6 +9130,12 @@ instance ToJSON PeerNode where
         [ ("Addr" .=) <$> peerNodeAddr x
         , ("NodeID" .=) <$> peerNodeNodeID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Addr" .=) (peerNodeAddr x)
+        , maybe mempty ("NodeID" .=) (peerNodeNodeID x)
+        ]
 
 -- | Platform represents the platform (Arch\/OS).
 data Platform = Platform
@@ -6882,7 +9145,12 @@ data Platform = Platform
   , -- | OS represents the Operating System (for example, \`linux\` or \`windows\`).
     platformOS :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Platform where
+  rnf x =
+    rnf (platformArchitecture x)
+    `seq` rnf (platformOS x)
 
 -- | A 'Platform' with every field 'Nothing'.
 mkPlatform :: Platform
@@ -6905,6 +9173,12 @@ instance ToJSON Platform where
         [ ("Architecture" .=) <$> platformArchitecture x
         , ("OS" .=) <$> platformOS x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Architecture" .=) (platformArchitecture x)
+        , maybe mempty ("OS" .=) (platformOS x)
+        ]
 
 -- | A plugin for the Engine API
 data Plugin = Plugin
@@ -6919,7 +9193,16 @@ data Plugin = Plugin
   , -- | Settings that can be modified by users.
     pluginSettings :: PluginSettings
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Plugin where
+  rnf x =
+    rnf (pluginConfig x)
+    `seq` rnf (pluginEnabled x)
+    `seq` rnf (pluginId x)
+    `seq` rnf (pluginName x)
+    `seq` rnf (pluginPluginReference x)
+    `seq` rnf (pluginSettings x)
 
 -- | A 'Plugin' with the required fields given and the others 'Nothing'.
 mkPlugin :: PluginConfig -> Bool -> PluginName -> PluginSettings -> Plugin
@@ -6954,6 +9237,16 @@ instance ToJSON Plugin where
         , ("PluginReference" .=) <$> pluginPluginReference x
         , Just ("Settings" .= pluginSettings x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Config" .= pluginConfig x
+        , "Enabled" .= pluginEnabled x
+        , maybe mempty ("Id" .=) (pluginId x)
+        , "Name" .= pluginName x
+        , maybe mempty ("PluginReference" .=) (pluginPluginReference x)
+        , "Settings" .= pluginSettings x
+        ]
 
 -- | The config of a plugin.
 data PluginConfig = PluginConfig
@@ -6976,7 +9269,26 @@ data PluginConfig = PluginConfig
   , pluginConfigWorkDir :: Text
   , pluginConfigRootfs :: Maybe PluginConfigRootfs
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginConfig where
+  rnf x =
+    rnf (pluginConfigArgs x)
+    `seq` rnf (pluginConfigDescription x)
+    `seq` rnf (pluginConfigDockerVersion x)
+    `seq` rnf (pluginConfigDocumentation x)
+    `seq` rnf (pluginConfigEntrypoint x)
+    `seq` rnf (pluginConfigEnv x)
+    `seq` rnf (pluginConfigInterface x)
+    `seq` rnf (pluginConfigIpcHost x)
+    `seq` rnf (pluginConfigLinux x)
+    `seq` rnf (pluginConfigMounts x)
+    `seq` rnf (pluginConfigNetwork x)
+    `seq` rnf (pluginConfigPidHost x)
+    `seq` rnf (pluginConfigPropagatedMount x)
+    `seq` rnf (pluginConfigUser x)
+    `seq` rnf (pluginConfigWorkDir x)
+    `seq` rnf (pluginConfigRootfs x)
 
 -- | A 'PluginConfig' with the required fields given and the others 'Nothing'.
 mkPluginConfig :: PluginConfigArgs -> Text -> Text -> [Text] -> [PluginEnv] -> PluginConfigInterface -> Bool -> PluginConfigLinux -> [PluginMount] -> PluginConfigNetwork -> Bool -> Text -> Text -> PluginConfig
@@ -7041,6 +9353,26 @@ instance ToJSON PluginConfig where
         , Just ("WorkDir" .= pluginConfigWorkDir x)
         , ("rootfs" .=) <$> pluginConfigRootfs x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Args" .= pluginConfigArgs x
+        , "Description" .= pluginConfigDescription x
+        , maybe mempty ("DockerVersion" .=) (pluginConfigDockerVersion x)
+        , "Documentation" .= pluginConfigDocumentation x
+        , "Entrypoint" .= pluginConfigEntrypoint x
+        , "Env" .= pluginConfigEnv x
+        , "Interface" .= pluginConfigInterface x
+        , "IpcHost" .= pluginConfigIpcHost x
+        , "Linux" .= pluginConfigLinux x
+        , "Mounts" .= pluginConfigMounts x
+        , "Network" .= pluginConfigNetwork x
+        , "PidHost" .= pluginConfigPidHost x
+        , "PropagatedMount" .= pluginConfigPropagatedMount x
+        , maybe mempty ("User" .=) (pluginConfigUser x)
+        , "WorkDir" .= pluginConfigWorkDir x
+        , maybe mempty ("rootfs" .=) (pluginConfigRootfs x)
+        ]
 
 data PluginConfigArgs = PluginConfigArgs
   { pluginConfigArgsDescription :: Text
@@ -7048,7 +9380,14 @@ data PluginConfigArgs = PluginConfigArgs
   , pluginConfigArgsSettable :: [Text]
   , pluginConfigArgsValue :: [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginConfigArgs where
+  rnf x =
+    rnf (pluginConfigArgsDescription x)
+    `seq` rnf (pluginConfigArgsName x)
+    `seq` rnf (pluginConfigArgsSettable x)
+    `seq` rnf (pluginConfigArgsValue x)
 
 -- | A 'PluginConfigArgs' with the required fields given and the others 'Nothing'.
 mkPluginConfigArgs :: Text -> Text -> [Text] -> [Text] -> PluginConfigArgs
@@ -7077,6 +9416,14 @@ instance ToJSON PluginConfigArgs where
         , Just ("Settable" .= pluginConfigArgsSettable x)
         , Just ("Value" .= pluginConfigArgsValue x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Description" .= pluginConfigArgsDescription x
+        , "Name" .= pluginConfigArgsName x
+        , "Settable" .= pluginConfigArgsSettable x
+        , "Value" .= pluginConfigArgsValue x
+        ]
 
 -- | The interface between Docker and the plugin
 data PluginConfigInterface = PluginConfigInterface
@@ -7085,7 +9432,13 @@ data PluginConfigInterface = PluginConfigInterface
   , pluginConfigInterfaceSocket :: Text
   , pluginConfigInterfaceTypes :: [PluginInterfaceType]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginConfigInterface where
+  rnf x =
+    rnf (pluginConfigInterfaceProtocolScheme x)
+    `seq` rnf (pluginConfigInterfaceSocket x)
+    `seq` rnf (pluginConfigInterfaceTypes x)
 
 -- | A 'PluginConfigInterface' with the required fields given and the others 'Nothing'.
 mkPluginConfigInterface :: Text -> [PluginInterfaceType] -> PluginConfigInterface
@@ -7111,6 +9464,13 @@ instance ToJSON PluginConfigInterface where
         , Just ("Socket" .= pluginConfigInterfaceSocket x)
         , Just ("Types" .= pluginConfigInterfaceTypes x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ProtocolScheme" .=) (pluginConfigInterfaceProtocolScheme x)
+        , "Socket" .= pluginConfigInterfaceSocket x
+        , "Types" .= pluginConfigInterfaceTypes x
+        ]
 
 -- | Protocol to use for clients connecting to the plugin.
 data PluginConfigInterfaceProtocolScheme
@@ -7125,6 +9485,16 @@ data PluginConfigInterfaceProtocolScheme
 
 instance Eq PluginConfigInterfaceProtocolScheme where
   a == b = pluginConfigInterfaceProtocolSchemeToText a == pluginConfigInterfaceProtocolSchemeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord PluginConfigInterfaceProtocolScheme where
+  compare = comparing pluginConfigInterfaceProtocolSchemeToText
+
+instance NFData PluginConfigInterfaceProtocolScheme where
+  rnf = rnf . pluginConfigInterfaceProtocolSchemeToText
+
+instance Hashable PluginConfigInterfaceProtocolScheme where
+  hashWithSalt salt = hashWithSalt salt . pluginConfigInterfaceProtocolSchemeToText
 
 -- | The value as the API writes it.
 pluginConfigInterfaceProtocolSchemeToText :: PluginConfigInterfaceProtocolScheme -> Text
@@ -7145,13 +9515,20 @@ instance FromJSON PluginConfigInterfaceProtocolScheme where
 
 instance ToJSON PluginConfigInterfaceProtocolScheme where
   toJSON = String . pluginConfigInterfaceProtocolSchemeToText
+  toEncoding = toEncoding . pluginConfigInterfaceProtocolSchemeToText
 
 data PluginConfigLinux = PluginConfigLinux
   { pluginConfigLinuxAllowAllDevices :: Bool
   , pluginConfigLinuxCapabilities :: [Text]
   , pluginConfigLinuxDevices :: [PluginDevice]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginConfigLinux where
+  rnf x =
+    rnf (pluginConfigLinuxAllowAllDevices x)
+    `seq` rnf (pluginConfigLinuxCapabilities x)
+    `seq` rnf (pluginConfigLinuxDevices x)
 
 -- | A 'PluginConfigLinux' with the required fields given and the others 'Nothing'.
 mkPluginConfigLinux :: Bool -> [Text] -> [PluginDevice] -> PluginConfigLinux
@@ -7177,11 +9554,22 @@ instance ToJSON PluginConfigLinux where
         , Just ("Capabilities" .= pluginConfigLinuxCapabilities x)
         , Just ("Devices" .= pluginConfigLinuxDevices x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "AllowAllDevices" .= pluginConfigLinuxAllowAllDevices x
+        , "Capabilities" .= pluginConfigLinuxCapabilities x
+        , "Devices" .= pluginConfigLinuxDevices x
+        ]
 
 data PluginConfigNetwork = PluginConfigNetwork
   { pluginConfigNetworkType :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginConfigNetwork where
+  rnf x =
+    rnf (pluginConfigNetworkType x)
 
 -- | A 'PluginConfigNetwork' with the required fields given and the others 'Nothing'.
 mkPluginConfigNetwork :: Text -> PluginConfigNetwork
@@ -7201,12 +9589,22 @@ instance ToJSON PluginConfigNetwork where
       catMaybes
         [ Just ("Type" .= pluginConfigNetworkType x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Type" .= pluginConfigNetworkType x
+        ]
 
 data PluginConfigRootfs = PluginConfigRootfs
   { pluginConfigRootfsDiffIds :: Maybe [Text]
   , pluginConfigRootfsType :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginConfigRootfs where
+  rnf x =
+    rnf (pluginConfigRootfsDiffIds x)
+    `seq` rnf (pluginConfigRootfsType x)
 
 -- | A 'PluginConfigRootfs' with every field 'Nothing'.
 mkPluginConfigRootfs :: PluginConfigRootfs
@@ -7229,12 +9627,23 @@ instance ToJSON PluginConfigRootfs where
         [ ("diff_ids" .=) <$> pluginConfigRootfsDiffIds x
         , ("type" .=) <$> pluginConfigRootfsType x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("diff_ids" .=) (pluginConfigRootfsDiffIds x)
+        , maybe mempty ("type" .=) (pluginConfigRootfsType x)
+        ]
 
 data PluginConfigUser = PluginConfigUser
   { pluginConfigUserGID :: Maybe Word32
   , pluginConfigUserUID :: Maybe Word32
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginConfigUser where
+  rnf x =
+    rnf (pluginConfigUserGID x)
+    `seq` rnf (pluginConfigUserUID x)
 
 -- | A 'PluginConfigUser' with every field 'Nothing'.
 mkPluginConfigUser :: PluginConfigUser
@@ -7257,6 +9666,12 @@ instance ToJSON PluginConfigUser where
         [ ("GID" .=) <$> pluginConfigUserGID x
         , ("UID" .=) <$> pluginConfigUserUID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("GID" .=) (pluginConfigUserGID x)
+        , maybe mempty ("UID" .=) (pluginConfigUserUID x)
+        ]
 
 data PluginDevice = PluginDevice
   { pluginDeviceDescription :: Text
@@ -7264,7 +9679,14 @@ data PluginDevice = PluginDevice
   , pluginDevicePath :: Text
   , pluginDeviceSettable :: [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginDevice where
+  rnf x =
+    rnf (pluginDeviceDescription x)
+    `seq` rnf (pluginDeviceName x)
+    `seq` rnf (pluginDevicePath x)
+    `seq` rnf (pluginDeviceSettable x)
 
 -- | A 'PluginDevice' with the required fields given and the others 'Nothing'.
 mkPluginDevice :: Text -> Text -> Text -> [Text] -> PluginDevice
@@ -7293,6 +9715,14 @@ instance ToJSON PluginDevice where
         , Just ("Path" .= pluginDevicePath x)
         , Just ("Settable" .= pluginDeviceSettable x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Description" .= pluginDeviceDescription x
+        , "Name" .= pluginDeviceName x
+        , "Path" .= pluginDevicePath x
+        , "Settable" .= pluginDeviceSettable x
+        ]
 
 data PluginEnv = PluginEnv
   { pluginEnvDescription :: Text
@@ -7300,7 +9730,14 @@ data PluginEnv = PluginEnv
   , pluginEnvSettable :: [Text]
   , pluginEnvValue :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginEnv where
+  rnf x =
+    rnf (pluginEnvDescription x)
+    `seq` rnf (pluginEnvName x)
+    `seq` rnf (pluginEnvSettable x)
+    `seq` rnf (pluginEnvValue x)
 
 -- | A 'PluginEnv' with the required fields given and the others 'Nothing'.
 mkPluginEnv :: Text -> Text -> [Text] -> Text -> PluginEnv
@@ -7329,13 +9766,27 @@ instance ToJSON PluginEnv where
         , Just ("Settable" .= pluginEnvSettable x)
         , Just ("Value" .= pluginEnvValue x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Description" .= pluginEnvDescription x
+        , "Name" .= pluginEnvName x
+        , "Settable" .= pluginEnvSettable x
+        , "Value" .= pluginEnvValue x
+        ]
 
 data PluginInterfaceType = PluginInterfaceType
   { pluginInterfaceTypeCapability :: Text
   , pluginInterfaceTypePrefix :: Text
   , pluginInterfaceTypeVersion :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginInterfaceType where
+  rnf x =
+    rnf (pluginInterfaceTypeCapability x)
+    `seq` rnf (pluginInterfaceTypePrefix x)
+    `seq` rnf (pluginInterfaceTypeVersion x)
 
 -- | A 'PluginInterfaceType' with the required fields given and the others 'Nothing'.
 mkPluginInterfaceType :: Text -> Text -> Text -> PluginInterfaceType
@@ -7361,6 +9812,13 @@ instance ToJSON PluginInterfaceType where
         , Just ("Prefix" .= pluginInterfaceTypePrefix x)
         , Just ("Version" .= pluginInterfaceTypeVersion x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Capability" .= pluginInterfaceTypeCapability x
+        , "Prefix" .= pluginInterfaceTypePrefix x
+        , "Version" .= pluginInterfaceTypeVersion x
+        ]
 
 data PluginMount = PluginMount
   { pluginMountDescription :: Text
@@ -7371,7 +9829,17 @@ data PluginMount = PluginMount
   , pluginMountSource :: Text
   , pluginMountType :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginMount where
+  rnf x =
+    rnf (pluginMountDescription x)
+    `seq` rnf (pluginMountDestination x)
+    `seq` rnf (pluginMountName x)
+    `seq` rnf (pluginMountOptions x)
+    `seq` rnf (pluginMountSettable x)
+    `seq` rnf (pluginMountSource x)
+    `seq` rnf (pluginMountType x)
 
 -- | A 'PluginMount' with the required fields given and the others 'Nothing'.
 mkPluginMount :: Text -> Text -> Text -> [Text] -> [Text] -> Text -> Text -> PluginMount
@@ -7409,6 +9877,17 @@ instance ToJSON PluginMount where
         , Just ("Source" .= pluginMountSource x)
         , Just ("Type" .= pluginMountType x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Description" .= pluginMountDescription x
+        , "Destination" .= pluginMountDestination x
+        , "Name" .= pluginMountName x
+        , "Options" .= pluginMountOptions x
+        , "Settable" .= pluginMountSettable x
+        , "Source" .= pluginMountSource x
+        , "Type" .= pluginMountType x
+        ]
 
 -- | A plugin\'s name.
 newtype PluginName = PluginName Text
@@ -7426,6 +9905,13 @@ instance FromJSON PluginName where
 
 instance ToJSON PluginName where
   toJSON = String . pluginNameToText
+  toEncoding = toEncoding . pluginNameToText
+
+instance NFData PluginName where
+  rnf (PluginName t) = rnf t
+
+instance Hashable PluginName where
+  hashWithSalt salt (PluginName t) = hashWithSalt salt t
 
 -- | Describes a permission the user has to accept upon installing
 -- the plugin.
@@ -7434,7 +9920,13 @@ data PluginPrivilege = PluginPrivilege
   , pluginPrivilegeName :: Maybe Text
   , pluginPrivilegeValue :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginPrivilege where
+  rnf x =
+    rnf (pluginPrivilegeDescription x)
+    `seq` rnf (pluginPrivilegeName x)
+    `seq` rnf (pluginPrivilegeValue x)
 
 -- | A 'PluginPrivilege' with every field 'Nothing'.
 mkPluginPrivilege :: PluginPrivilege
@@ -7460,6 +9952,13 @@ instance ToJSON PluginPrivilege where
         , ("Name" .=) <$> pluginPrivilegeName x
         , ("Value" .=) <$> pluginPrivilegeValue x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Description" .=) (pluginPrivilegeDescription x)
+        , maybe mempty ("Name" .=) (pluginPrivilegeName x)
+        , maybe mempty ("Value" .=) (pluginPrivilegeValue x)
+        ]
 
 -- | Settings that can be modified by users.
 data PluginSettings = PluginSettings
@@ -7468,7 +9967,14 @@ data PluginSettings = PluginSettings
   , pluginSettingsEnv :: [Text]
   , pluginSettingsMounts :: [PluginMount]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginSettings where
+  rnf x =
+    rnf (pluginSettingsArgs x)
+    `seq` rnf (pluginSettingsDevices x)
+    `seq` rnf (pluginSettingsEnv x)
+    `seq` rnf (pluginSettingsMounts x)
 
 -- | A 'PluginSettings' with the required fields given and the others 'Nothing'.
 mkPluginSettings :: [Text] -> [PluginDevice] -> [Text] -> [PluginMount] -> PluginSettings
@@ -7497,6 +10003,14 @@ instance ToJSON PluginSettings where
         , Just ("Env" .= pluginSettingsEnv x)
         , Just ("Mounts" .= pluginSettingsMounts x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Args" .= pluginSettingsArgs x
+        , "Devices" .= pluginSettingsDevices x
+        , "Env" .= pluginSettingsEnv x
+        , "Mounts" .= pluginSettingsMounts x
+        ]
 
 -- | Available plugins per type.
 --
@@ -7515,7 +10029,14 @@ data PluginsInfo = PluginsInfo
   , -- | Names of available volume-drivers, and network-driver plugins.
     pluginsInfoVolume :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PluginsInfo where
+  rnf x =
+    rnf (pluginsInfoAuthorization x)
+    `seq` rnf (pluginsInfoLog x)
+    `seq` rnf (pluginsInfoNetwork x)
+    `seq` rnf (pluginsInfoVolume x)
 
 -- | A 'PluginsInfo' with every field 'Nothing'.
 mkPluginsInfo :: PluginsInfo
@@ -7544,6 +10065,14 @@ instance ToJSON PluginsInfo where
         , ("Network" .=) <$> pluginsInfoNetwork x
         , ("Volume" .=) <$> pluginsInfoVolume x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Authorization" .=) (pluginsInfoAuthorization x)
+        , maybe mempty ("Log" .=) (pluginsInfoLog x)
+        , maybe mempty ("Network" .=) (pluginsInfoNetwork x)
+        , maybe mempty ("Volume" .=) (pluginsInfoVolume x)
+        ]
 
 -- | An open port on a container
 data Port = Port
@@ -7555,7 +10084,14 @@ data Port = Port
     portPublicPort :: Maybe Word16
   , portType :: PortType
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Port where
+  rnf x =
+    rnf (portIP x)
+    `seq` rnf (portPrivatePort x)
+    `seq` rnf (portPublicPort x)
+    `seq` rnf (portType x)
 
 -- | A 'Port' with the required fields given and the others 'Nothing'.
 mkPort :: Word16 -> PortType -> Port
@@ -7584,6 +10120,14 @@ instance ToJSON Port where
         , ("PublicPort" .=) <$> portPublicPort x
         , Just ("Type" .= portType x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("IP" .=) (portIP x)
+        , "PrivatePort" .= portPrivatePort x
+        , maybe mempty ("PublicPort" .=) (portPublicPort x)
+        , "Type" .= portType x
+        ]
 
 -- | PortBinding represents a binding between a host IP address and a host
 -- port.
@@ -7593,7 +10137,12 @@ data PortBinding = PortBinding
   , -- | Host port number that the container\'s port is mapped to.
     portBindingHostPort :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PortBinding where
+  rnf x =
+    rnf (portBindingHostIp x)
+    `seq` rnf (portBindingHostPort x)
 
 -- | A 'PortBinding' with every field 'Nothing'.
 mkPortBinding :: PortBinding
@@ -7616,6 +10165,12 @@ instance ToJSON PortBinding where
         [ ("HostIp" .=) <$> portBindingHostIp x
         , ("HostPort" .=) <$> portBindingHostPort x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("HostIp" .=) (portBindingHostIp x)
+        , maybe mempty ("HostPort" .=) (portBindingHostPort x)
+        ]
 
 -- | PortMap describes the mapping of container ports to host ports, using the
 -- container\'s port-number and protocol as key in the format \`\<port>\/\<protocol>\`,
@@ -7629,7 +10184,11 @@ type PortMap = Map Text (Maybe [PortBinding])
 data PortStatus = PortStatus
   { portStatusPorts :: Maybe [EndpointPortConfig]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PortStatus where
+  rnf x =
+    rnf (portStatusPorts x)
 
 -- | A 'PortStatus' with every field 'Nothing'.
 mkPortStatus :: PortStatus
@@ -7649,6 +10208,11 @@ instance ToJSON PortStatus where
       catMaybes
         [ ("Ports" .=) <$> portStatusPorts x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Ports" .=) (portStatusPorts x)
+        ]
 
 data PortType
   = PortTypeTcp
@@ -7663,6 +10227,16 @@ data PortType
 
 instance Eq PortType where
   a == b = portTypeToText a == portTypeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord PortType where
+  compare = comparing portTypeToText
+
+instance NFData PortType where
+  rnf = rnf . portTypeToText
+
+instance Hashable PortType where
+  hashWithSalt salt = hashWithSalt salt . portTypeToText
 
 -- | The value as the API writes it.
 portTypeToText :: PortType -> Text
@@ -7685,6 +10259,7 @@ instance FromJSON PortType where
 
 instance ToJSON PortType where
   toJSON = String . portTypeToText
+  toEncoding = toEncoding . portTypeToText
 
 data ProcessConfig = ProcessConfig
   { processConfigArguments :: Maybe [Text]
@@ -7693,7 +10268,15 @@ data ProcessConfig = ProcessConfig
   , processConfigTty :: Maybe Bool
   , processConfigUser :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ProcessConfig where
+  rnf x =
+    rnf (processConfigArguments x)
+    `seq` rnf (processConfigEntrypoint x)
+    `seq` rnf (processConfigPrivileged x)
+    `seq` rnf (processConfigTty x)
+    `seq` rnf (processConfigUser x)
 
 -- | A 'ProcessConfig' with every field 'Nothing'.
 mkProcessConfig :: ProcessConfig
@@ -7725,12 +10308,26 @@ instance ToJSON ProcessConfig where
         , ("tty" .=) <$> processConfigTty x
         , ("user" .=) <$> processConfigUser x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("arguments" .=) (processConfigArguments x)
+        , maybe mempty ("entrypoint" .=) (processConfigEntrypoint x)
+        , maybe mempty ("privileged" .=) (processConfigPrivileged x)
+        , maybe mempty ("tty" .=) (processConfigTty x)
+        , maybe mempty ("user" .=) (processConfigUser x)
+        ]
 
 data ProgressDetail = ProgressDetail
   { progressDetailCurrent :: Maybe Int
   , progressDetailTotal :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ProgressDetail where
+  rnf x =
+    rnf (progressDetailCurrent x)
+    `seq` rnf (progressDetailTotal x)
 
 -- | A 'ProgressDetail' with every field 'Nothing'.
 mkProgressDetail :: ProgressDetail
@@ -7753,6 +10350,12 @@ instance ToJSON ProgressDetail where
         [ ("current" .=) <$> progressDetailCurrent x
         , ("total" .=) <$> progressDetailTotal x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("current" .=) (progressDetailCurrent x)
+        , maybe mempty ("total" .=) (progressDetailTotal x)
+        ]
 
 data PushImageInfo = PushImageInfo
   { pushImageInfoError :: Maybe Text
@@ -7760,7 +10363,14 @@ data PushImageInfo = PushImageInfo
   , pushImageInfoProgressDetail :: Maybe ProgressDetail
   , pushImageInfoStatus :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData PushImageInfo where
+  rnf x =
+    rnf (pushImageInfoError x)
+    `seq` rnf (pushImageInfoProgress x)
+    `seq` rnf (pushImageInfoProgressDetail x)
+    `seq` rnf (pushImageInfoStatus x)
 
 -- | A 'PushImageInfo' with every field 'Nothing'.
 mkPushImageInfo :: PushImageInfo
@@ -7789,6 +10399,14 @@ instance ToJSON PushImageInfo where
         , ("progressDetail" .=) <$> pushImageInfoProgressDetail x
         , ("status" .=) <$> pushImageInfoStatus x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("error" .=) (pushImageInfoError x)
+        , maybe mempty ("progress" .=) (pushImageInfoProgress x)
+        , maybe mempty ("progressDetail" .=) (pushImageInfoProgressDetail x)
+        , maybe mempty ("status" .=) (pushImageInfoStatus x)
+        ]
 
 -- | Reachability represents the reachability of a node.
 data Reachability
@@ -7804,6 +10422,16 @@ data Reachability
 
 instance Eq Reachability where
   a == b = reachabilityToText a == reachabilityToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord Reachability where
+  compare = comparing reachabilityToText
+
+instance NFData Reachability where
+  rnf = rnf . reachabilityToText
+
+instance Hashable Reachability where
+  hashWithSalt salt = hashWithSalt salt . reachabilityToText
 
 -- | The value as the API writes it.
 reachabilityToText :: Reachability -> Text
@@ -7826,6 +10454,7 @@ instance FromJSON Reachability where
 
 instance ToJSON Reachability where
   toJSON = String . reachabilityToText
+  toEncoding = toEncoding . reachabilityToText
 
 -- | RegistryServiceConfig stores daemon registry services configuration.
 data RegistryServiceConfig = RegistryServiceConfig
@@ -7874,7 +10503,15 @@ data RegistryServiceConfig = RegistryServiceConfig
     -- (\`docker.io\`) registry.
     registryServiceConfigMirrors :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData RegistryServiceConfig where
+  rnf x =
+    rnf (registryServiceConfigAllowNondistributableArtifactsCIDRs x)
+    `seq` rnf (registryServiceConfigAllowNondistributableArtifactsHostnames x)
+    `seq` rnf (registryServiceConfigIndexConfigs x)
+    `seq` rnf (registryServiceConfigInsecureRegistryCIDRs x)
+    `seq` rnf (registryServiceConfigMirrors x)
 
 -- | A 'RegistryServiceConfig' with every field 'Nothing'.
 mkRegistryServiceConfig :: RegistryServiceConfig
@@ -7906,6 +10543,15 @@ instance ToJSON RegistryServiceConfig where
         , ("InsecureRegistryCIDRs" .=) <$> registryServiceConfigInsecureRegistryCIDRs x
         , ("Mirrors" .=) <$> registryServiceConfigMirrors x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AllowNondistributableArtifactsCIDRs" .=) (registryServiceConfigAllowNondistributableArtifactsCIDRs x)
+        , maybe mempty ("AllowNondistributableArtifactsHostnames" .=) (registryServiceConfigAllowNondistributableArtifactsHostnames x)
+        , maybe mempty ("IndexConfigs" .=) (registryServiceConfigIndexConfigs x)
+        , maybe mempty ("InsecureRegistryCIDRs" .=) (registryServiceConfigInsecureRegistryCIDRs x)
+        , maybe mempty ("Mirrors" .=) (registryServiceConfigMirrors x)
+        ]
 
 -- | An object describing the resources which can be advertised by a node and
 -- requested by a task.
@@ -7914,7 +10560,13 @@ data ResourceObject = ResourceObject
   , resourceObjectMemoryBytes :: Maybe Int64
   , resourceObjectNanoCPUs :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ResourceObject where
+  rnf x =
+    rnf (resourceObjectGenericResources x)
+    `seq` rnf (resourceObjectMemoryBytes x)
+    `seq` rnf (resourceObjectNanoCPUs x)
 
 -- | A 'ResourceObject' with every field 'Nothing'.
 mkResourceObject :: ResourceObject
@@ -7939,6 +10591,13 @@ instance ToJSON ResourceObject where
         [ ("GenericResources" .=) <$> resourceObjectGenericResources x
         , ("MemoryBytes" .=) <$> resourceObjectMemoryBytes x
         , ("NanoCPUs" .=) <$> resourceObjectNanoCPUs x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("GenericResources" .=) (resourceObjectGenericResources x)
+        , maybe mempty ("MemoryBytes" .=) (resourceObjectMemoryBytes x)
+        , maybe mempty ("NanoCPUs" .=) (resourceObjectNanoCPUs x)
         ]
 
 -- | A container\'s resources (cgroups config, ulimits, etc)
@@ -8055,7 +10714,41 @@ data Resources = Resources
     -- \`\`\`
     resourcesUlimits :: Maybe [ResourcesUlimitsItem]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Resources where
+  rnf x =
+    rnf (resourcesBlkioDeviceReadBps x)
+    `seq` rnf (resourcesBlkioDeviceReadIOps x)
+    `seq` rnf (resourcesBlkioDeviceWriteBps x)
+    `seq` rnf (resourcesBlkioDeviceWriteIOps x)
+    `seq` rnf (resourcesBlkioWeight x)
+    `seq` rnf (resourcesBlkioWeightDevice x)
+    `seq` rnf (resourcesCgroupParent x)
+    `seq` rnf (resourcesCpuCount x)
+    `seq` rnf (resourcesCpuPercent x)
+    `seq` rnf (resourcesCpuPeriod x)
+    `seq` rnf (resourcesCpuQuota x)
+    `seq` rnf (resourcesCpuRealtimePeriod x)
+    `seq` rnf (resourcesCpuRealtimeRuntime x)
+    `seq` rnf (resourcesCpuShares x)
+    `seq` rnf (resourcesCpusetCpus x)
+    `seq` rnf (resourcesCpusetMems x)
+    `seq` rnf (resourcesDeviceCgroupRules x)
+    `seq` rnf (resourcesDeviceRequests x)
+    `seq` rnf (resourcesDevices x)
+    `seq` rnf (resourcesIOMaximumBandwidth x)
+    `seq` rnf (resourcesIOMaximumIOps x)
+    `seq` rnf (resourcesInit x)
+    `seq` rnf (resourcesKernelMemoryTCP x)
+    `seq` rnf (resourcesMemory x)
+    `seq` rnf (resourcesMemoryReservation x)
+    `seq` rnf (resourcesMemorySwap x)
+    `seq` rnf (resourcesMemorySwappiness x)
+    `seq` rnf (resourcesNanoCpus x)
+    `seq` rnf (resourcesOomKillDisable x)
+    `seq` rnf (resourcesPidsLimit x)
+    `seq` rnf (resourcesUlimits x)
 
 -- | A 'Resources' with every field 'Nothing'.
 mkResources :: Resources
@@ -8165,12 +10858,52 @@ instance ToJSON Resources where
         , ("PidsLimit" .=) <$> resourcesPidsLimit x
         , ("Ulimits" .=) <$> resourcesUlimits x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("BlkioDeviceReadBps" .=) (resourcesBlkioDeviceReadBps x)
+        , maybe mempty ("BlkioDeviceReadIOps" .=) (resourcesBlkioDeviceReadIOps x)
+        , maybe mempty ("BlkioDeviceWriteBps" .=) (resourcesBlkioDeviceWriteBps x)
+        , maybe mempty ("BlkioDeviceWriteIOps" .=) (resourcesBlkioDeviceWriteIOps x)
+        , maybe mempty ("BlkioWeight" .=) (resourcesBlkioWeight x)
+        , maybe mempty ("BlkioWeightDevice" .=) (resourcesBlkioWeightDevice x)
+        , maybe mempty ("CgroupParent" .=) (resourcesCgroupParent x)
+        , maybe mempty ("CpuCount" .=) (resourcesCpuCount x)
+        , maybe mempty ("CpuPercent" .=) (resourcesCpuPercent x)
+        , maybe mempty ("CpuPeriod" .=) (resourcesCpuPeriod x)
+        , maybe mempty ("CpuQuota" .=) (resourcesCpuQuota x)
+        , maybe mempty ("CpuRealtimePeriod" .=) (resourcesCpuRealtimePeriod x)
+        , maybe mempty ("CpuRealtimeRuntime" .=) (resourcesCpuRealtimeRuntime x)
+        , maybe mempty ("CpuShares" .=) (resourcesCpuShares x)
+        , maybe mempty ("CpusetCpus" .=) (resourcesCpusetCpus x)
+        , maybe mempty ("CpusetMems" .=) (resourcesCpusetMems x)
+        , maybe mempty ("DeviceCgroupRules" .=) (resourcesDeviceCgroupRules x)
+        , maybe mempty ("DeviceRequests" .=) (resourcesDeviceRequests x)
+        , maybe mempty ("Devices" .=) (resourcesDevices x)
+        , maybe mempty ("IOMaximumBandwidth" .=) (resourcesIOMaximumBandwidth x)
+        , maybe mempty ("IOMaximumIOps" .=) (resourcesIOMaximumIOps x)
+        , maybe mempty ("Init" .=) (resourcesInit x)
+        , maybe mempty ("KernelMemoryTCP" .=) (resourcesKernelMemoryTCP x)
+        , maybe mempty ("Memory" .=) (resourcesMemory x)
+        , maybe mempty ("MemoryReservation" .=) (resourcesMemoryReservation x)
+        , maybe mempty ("MemorySwap" .=) (resourcesMemorySwap x)
+        , maybe mempty ("MemorySwappiness" .=) (resourcesMemorySwappiness x)
+        , maybe mempty ("NanoCpus" .=) (resourcesNanoCpus x)
+        , maybe mempty ("OomKillDisable" .=) (resourcesOomKillDisable x)
+        , maybe mempty ("PidsLimit" .=) (resourcesPidsLimit x)
+        , maybe mempty ("Ulimits" .=) (resourcesUlimits x)
+        ]
 
 data ResourcesBlkioWeightDeviceItem = ResourcesBlkioWeightDeviceItem
   { resourcesBlkioWeightDeviceItemPath :: Maybe Text
   , resourcesBlkioWeightDeviceItemWeight :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ResourcesBlkioWeightDeviceItem where
+  rnf x =
+    rnf (resourcesBlkioWeightDeviceItemPath x)
+    `seq` rnf (resourcesBlkioWeightDeviceItemWeight x)
 
 -- | A 'ResourcesBlkioWeightDeviceItem' with every field 'Nothing'.
 mkResourcesBlkioWeightDeviceItem :: ResourcesBlkioWeightDeviceItem
@@ -8193,6 +10926,12 @@ instance ToJSON ResourcesBlkioWeightDeviceItem where
         [ ("Path" .=) <$> resourcesBlkioWeightDeviceItemPath x
         , ("Weight" .=) <$> resourcesBlkioWeightDeviceItemWeight x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Path" .=) (resourcesBlkioWeightDeviceItemPath x)
+        , maybe mempty ("Weight" .=) (resourcesBlkioWeightDeviceItemWeight x)
+        ]
 
 data ResourcesUlimitsItem = ResourcesUlimitsItem
   { -- | Hard limit
@@ -8202,7 +10941,13 @@ data ResourcesUlimitsItem = ResourcesUlimitsItem
   , -- | Soft limit
     resourcesUlimitsItemSoft :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ResourcesUlimitsItem where
+  rnf x =
+    rnf (resourcesUlimitsItemHard x)
+    `seq` rnf (resourcesUlimitsItemName x)
+    `seq` rnf (resourcesUlimitsItemSoft x)
 
 -- | A 'ResourcesUlimitsItem' with every field 'Nothing'.
 mkResourcesUlimitsItem :: ResourcesUlimitsItem
@@ -8228,6 +10973,13 @@ instance ToJSON ResourcesUlimitsItem where
         , ("Name" .=) <$> resourcesUlimitsItemName x
         , ("Soft" .=) <$> resourcesUlimitsItemSoft x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Hard" .=) (resourcesUlimitsItemHard x)
+        , maybe mempty ("Name" .=) (resourcesUlimitsItemName x)
+        , maybe mempty ("Soft" .=) (resourcesUlimitsItemSoft x)
+        ]
 
 -- | The behavior to apply when the container exits. The default is not to
 -- restart.
@@ -8244,7 +10996,12 @@ data RestartPolicy = RestartPolicy
     -- - \`on-failure\` Restart only when the container exit code is non-zero
     restartPolicyName :: Maybe RestartPolicyName
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData RestartPolicy where
+  rnf x =
+    rnf (restartPolicyMaximumRetryCount x)
+    `seq` rnf (restartPolicyName x)
 
 -- | A 'RestartPolicy' with every field 'Nothing'.
 mkRestartPolicy :: RestartPolicy
@@ -8267,6 +11024,12 @@ instance ToJSON RestartPolicy where
         [ ("MaximumRetryCount" .=) <$> restartPolicyMaximumRetryCount x
         , ("Name" .=) <$> restartPolicyName x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("MaximumRetryCount" .=) (restartPolicyMaximumRetryCount x)
+        , maybe mempty ("Name" .=) (restartPolicyName x)
+        ]
 
 -- | - Empty string means not to restart
 -- - \`no\` Do not automatically restart
@@ -8288,6 +11051,16 @@ data RestartPolicyName
 
 instance Eq RestartPolicyName where
   a == b = restartPolicyNameToText a == restartPolicyNameToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord RestartPolicyName where
+  compare = comparing restartPolicyNameToText
+
+instance NFData RestartPolicyName where
+  rnf = rnf . restartPolicyNameToText
+
+instance Hashable RestartPolicyName where
+  hashWithSalt salt = hashWithSalt salt . restartPolicyNameToText
 
 -- | The value as the API writes it.
 restartPolicyNameToText :: RestartPolicyName -> Text
@@ -8314,6 +11087,7 @@ instance FromJSON RestartPolicyName where
 
 instance ToJSON RestartPolicyName where
   toJSON = String . restartPolicyNameToText
+  toEncoding = toEncoding . restartPolicyNameToText
 
 -- | Runtime describes an [OCI compliant](https:\/\/github.com\/opencontainers\/runtime-spec)
 -- runtime.
@@ -8345,7 +11119,13 @@ data Runtime = Runtime
     -- > and may change without notice.
     runtimeStatus :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Runtime where
+  rnf x =
+    rnf (runtimePath x)
+    `seq` rnf (runtimeRuntimeArgs x)
+    `seq` rnf (runtimeStatus x)
 
 -- | A 'Runtime' with every field 'Nothing'.
 mkRuntime :: Runtime
@@ -8371,6 +11151,13 @@ instance ToJSON Runtime where
         , ("runtimeArgs" .=) <$> runtimeRuntimeArgs x
         , ("status" .=) <$> runtimeStatus x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("path" .=) (runtimePath x)
+        , maybe mempty ("runtimeArgs" .=) (runtimeRuntimeArgs x)
+        , maybe mempty ("status" .=) (runtimeStatus x)
+        ]
 
 data Secret = Secret
   { secretCreatedAt :: Maybe Text
@@ -8379,7 +11166,15 @@ data Secret = Secret
   , secretUpdatedAt :: Maybe Text
   , secretVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Secret where
+  rnf x =
+    rnf (secretCreatedAt x)
+    `seq` rnf (secretID x)
+    `seq` rnf (secretSpec x)
+    `seq` rnf (secretUpdatedAt x)
+    `seq` rnf (secretVersion x)
 
 -- | A 'Secret' with every field 'Nothing'.
 mkSecret :: Secret
@@ -8411,6 +11206,15 @@ instance ToJSON Secret where
         , ("UpdatedAt" .=) <$> secretUpdatedAt x
         , ("Version" .=) <$> secretVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (secretCreatedAt x)
+        , maybe mempty ("ID" .=) (secretID x)
+        , maybe mempty ("Spec" .=) (secretSpec x)
+        , maybe mempty ("UpdatedAt" .=) (secretUpdatedAt x)
+        , maybe mempty ("Version" .=) (secretVersion x)
+        ]
 
 -- | A swarm secret\'s id, or its name.
 newtype SecretId = SecretId Text
@@ -8428,6 +11232,13 @@ instance FromJSON SecretId where
 
 instance ToJSON SecretId where
   toJSON = String . secretIdToText
+  toEncoding = toEncoding . secretIdToText
+
+instance NFData SecretId where
+  rnf (SecretId t) = rnf t
+
+instance Hashable SecretId where
+  hashWithSalt salt (SecretId t) = hashWithSalt salt t
 
 data SecretSpec = SecretSpec
   { -- | Data is the data to store as a secret, formatted as a standard base64-encoded
@@ -8452,7 +11263,15 @@ data SecretSpec = SecretSpec
     -- a template. If no driver is set, no templating is used.
     secretSpecTemplating :: Maybe Driver
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SecretSpec where
+  rnf x =
+    rnf (secretSpecData x)
+    `seq` rnf (secretSpecDriver x)
+    `seq` rnf (secretSpecLabels x)
+    `seq` rnf (secretSpecName x)
+    `seq` rnf (secretSpecTemplating x)
 
 -- | A 'SecretSpec' with every field 'Nothing'.
 mkSecretSpec :: SecretSpec
@@ -8484,6 +11303,15 @@ instance ToJSON SecretSpec where
         , ("Name" .=) <$> secretSpecName x
         , ("Templating" .=) <$> secretSpecTemplating x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Data" .=) (secretSpecData x)
+        , maybe mempty ("Driver" .=) (secretSpecDriver x)
+        , maybe mempty ("Labels" .=) (secretSpecLabels x)
+        , maybe mempty ("Name" .=) (secretSpecName x)
+        , maybe mempty ("Templating" .=) (secretSpecTemplating x)
+        ]
 
 data Service = Service
   { serviceCreatedAt :: Maybe Text
@@ -8503,7 +11331,19 @@ data Service = Service
   , serviceUpdatedAt :: Maybe Text
   , serviceVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Service where
+  rnf x =
+    rnf (serviceCreatedAt x)
+    `seq` rnf (serviceEndpoint x)
+    `seq` rnf (serviceID x)
+    `seq` rnf (serviceJobStatus x)
+    `seq` rnf (serviceServiceStatus x)
+    `seq` rnf (serviceSpec x)
+    `seq` rnf (serviceUpdateStatus x)
+    `seq` rnf (serviceUpdatedAt x)
+    `seq` rnf (serviceVersion x)
 
 -- | A 'Service' with every field 'Nothing'.
 mkService :: Service
@@ -8547,6 +11387,19 @@ instance ToJSON Service where
         , ("UpdatedAt" .=) <$> serviceUpdatedAt x
         , ("Version" .=) <$> serviceVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (serviceCreatedAt x)
+        , maybe mempty ("Endpoint" .=) (serviceEndpoint x)
+        , maybe mempty ("ID" .=) (serviceID x)
+        , maybe mempty ("JobStatus" .=) (serviceJobStatus x)
+        , maybe mempty ("ServiceStatus" .=) (serviceServiceStatus x)
+        , maybe mempty ("Spec" .=) (serviceSpec x)
+        , maybe mempty ("UpdateStatus" .=) (serviceUpdateStatus x)
+        , maybe mempty ("UpdatedAt" .=) (serviceUpdatedAt x)
+        , maybe mempty ("Version" .=) (serviceVersion x)
+        ]
 
 -- | contains the information returned to a client on the
 -- creation of a new service.
@@ -8558,7 +11411,12 @@ data ServiceCreateResponse = ServiceCreateResponse
     -- FIXME(thaJeztah): this should have \"omitempty\" in the generated type.
     serviceCreateResponseWarnings :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceCreateResponse where
+  rnf x =
+    rnf (serviceCreateResponseID x)
+    `seq` rnf (serviceCreateResponseWarnings x)
 
 -- | A 'ServiceCreateResponse' with every field 'Nothing'.
 mkServiceCreateResponse :: ServiceCreateResponse
@@ -8581,13 +11439,25 @@ instance ToJSON ServiceCreateResponse where
         [ ("ID" .=) <$> serviceCreateResponseID x
         , ("Warnings" .=) <$> serviceCreateResponseWarnings x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ID" .=) (serviceCreateResponseID x)
+        , maybe mempty ("Warnings" .=) (serviceCreateResponseWarnings x)
+        ]
 
 data ServiceEndpoint = ServiceEndpoint
   { serviceEndpointPorts :: Maybe [EndpointPortConfig]
   , serviceEndpointSpec :: Maybe EndpointSpec
   , serviceEndpointVirtualIPs :: Maybe [ServiceEndpointVirtualIPsItem]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceEndpoint where
+  rnf x =
+    rnf (serviceEndpointPorts x)
+    `seq` rnf (serviceEndpointSpec x)
+    `seq` rnf (serviceEndpointVirtualIPs x)
 
 -- | A 'ServiceEndpoint' with every field 'Nothing'.
 mkServiceEndpoint :: ServiceEndpoint
@@ -8613,12 +11483,24 @@ instance ToJSON ServiceEndpoint where
         , ("Spec" .=) <$> serviceEndpointSpec x
         , ("VirtualIPs" .=) <$> serviceEndpointVirtualIPs x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Ports" .=) (serviceEndpointPorts x)
+        , maybe mempty ("Spec" .=) (serviceEndpointSpec x)
+        , maybe mempty ("VirtualIPs" .=) (serviceEndpointVirtualIPs x)
+        ]
 
 data ServiceEndpointVirtualIPsItem = ServiceEndpointVirtualIPsItem
   { serviceEndpointVirtualIPsItemAddr :: Maybe Text
   , serviceEndpointVirtualIPsItemNetworkID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceEndpointVirtualIPsItem where
+  rnf x =
+    rnf (serviceEndpointVirtualIPsItemAddr x)
+    `seq` rnf (serviceEndpointVirtualIPsItemNetworkID x)
 
 -- | A 'ServiceEndpointVirtualIPsItem' with every field 'Nothing'.
 mkServiceEndpointVirtualIPsItem :: ServiceEndpointVirtualIPsItem
@@ -8641,6 +11523,12 @@ instance ToJSON ServiceEndpointVirtualIPsItem where
         [ ("Addr" .=) <$> serviceEndpointVirtualIPsItemAddr x
         , ("NetworkID" .=) <$> serviceEndpointVirtualIPsItemNetworkID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Addr" .=) (serviceEndpointVirtualIPsItemAddr x)
+        , maybe mempty ("NetworkID" .=) (serviceEndpointVirtualIPsItemNetworkID x)
+        ]
 
 -- | A swarm service\'s id, or its name.
 newtype ServiceId = ServiceId Text
@@ -8658,6 +11546,13 @@ instance FromJSON ServiceId where
 
 instance ToJSON ServiceId where
   toJSON = String . serviceIdToText
+  toEncoding = toEncoding . serviceIdToText
+
+instance NFData ServiceId where
+  rnf (ServiceId t) = rnf t
+
+instance Hashable ServiceId where
+  hashWithSalt salt (ServiceId t) = hashWithSalt salt t
 
 -- | The status of the service when it is in one of ReplicatedJob or
 -- GlobalJob modes. Absent on Replicated and Global mode services. The
@@ -8677,7 +11572,12 @@ data ServiceJobStatus = ServiceJobStatus
     -- started.
     serviceJobStatusLastExecution :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceJobStatus where
+  rnf x =
+    rnf (serviceJobStatusJobIteration x)
+    `seq` rnf (serviceJobStatusLastExecution x)
 
 -- | A 'ServiceJobStatus' with every field 'Nothing'.
 mkServiceJobStatus :: ServiceJobStatus
@@ -8700,6 +11600,12 @@ instance ToJSON ServiceJobStatus where
         [ ("JobIteration" .=) <$> serviceJobStatusJobIteration x
         , ("LastExecution" .=) <$> serviceJobStatusLastExecution x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("JobIteration" .=) (serviceJobStatusJobIteration x)
+        , maybe mempty ("LastExecution" .=) (serviceJobStatusLastExecution x)
+        ]
 
 -- | The status of the service\'s tasks. Provided only when requested as
 -- part of a ServiceList operation.
@@ -8718,7 +11624,13 @@ data ServiceServiceStatus = ServiceServiceStatus
   , -- | The number of tasks for the service currently in the Running state.
     serviceServiceStatusRunningTasks :: Maybe Word64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceServiceStatus where
+  rnf x =
+    rnf (serviceServiceStatusCompletedTasks x)
+    `seq` rnf (serviceServiceStatusDesiredTasks x)
+    `seq` rnf (serviceServiceStatusRunningTasks x)
 
 -- | A 'ServiceServiceStatus' with every field 'Nothing'.
 mkServiceServiceStatus :: ServiceServiceStatus
@@ -8744,6 +11656,13 @@ instance ToJSON ServiceServiceStatus where
         , ("DesiredTasks" .=) <$> serviceServiceStatusDesiredTasks x
         , ("RunningTasks" .=) <$> serviceServiceStatusRunningTasks x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CompletedTasks" .=) (serviceServiceStatusCompletedTasks x)
+        , maybe mempty ("DesiredTasks" .=) (serviceServiceStatusDesiredTasks x)
+        , maybe mempty ("RunningTasks" .=) (serviceServiceStatusRunningTasks x)
+        ]
 
 -- | User modifiable configuration for a service.
 data ServiceSpec = ServiceSpec
@@ -8764,7 +11683,18 @@ data ServiceSpec = ServiceSpec
   , -- | Specification for the update strategy of the service.
     serviceSpecUpdateConfig :: Maybe ServiceSpecUpdateConfig
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceSpec where
+  rnf x =
+    rnf (serviceSpecEndpointSpec x)
+    `seq` rnf (serviceSpecLabels x)
+    `seq` rnf (serviceSpecMode x)
+    `seq` rnf (serviceSpecName x)
+    `seq` rnf (serviceSpecNetworks x)
+    `seq` rnf (serviceSpecRollbackConfig x)
+    `seq` rnf (serviceSpecTaskTemplate x)
+    `seq` rnf (serviceSpecUpdateConfig x)
 
 -- | A 'ServiceSpec' with every field 'Nothing'.
 mkServiceSpec :: ServiceSpec
@@ -8805,6 +11735,18 @@ instance ToJSON ServiceSpec where
         , ("TaskTemplate" .=) <$> serviceSpecTaskTemplate x
         , ("UpdateConfig" .=) <$> serviceSpecUpdateConfig x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("EndpointSpec" .=) (serviceSpecEndpointSpec x)
+        , maybe mempty ("Labels" .=) (serviceSpecLabels x)
+        , maybe mempty ("Mode" .=) (serviceSpecMode x)
+        , maybe mempty ("Name" .=) (serviceSpecName x)
+        , maybe mempty ("Networks" .=) (serviceSpecNetworks x)
+        , maybe mempty ("RollbackConfig" .=) (serviceSpecRollbackConfig x)
+        , maybe mempty ("TaskTemplate" .=) (serviceSpecTaskTemplate x)
+        , maybe mempty ("UpdateConfig" .=) (serviceSpecUpdateConfig x)
+        ]
 
 -- | Scheduling mode for the service.
 data ServiceSpecMode = ServiceSpecMode
@@ -8817,7 +11759,14 @@ data ServiceSpecMode = ServiceSpecMode
     -- to a completed state.
     serviceSpecModeReplicatedJob :: Maybe ServiceSpecModeReplicatedJob
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceSpecMode where
+  rnf x =
+    rnf (serviceSpecModeGlobal x)
+    `seq` rnf (serviceSpecModeGlobalJob x)
+    `seq` rnf (serviceSpecModeReplicated x)
+    `seq` rnf (serviceSpecModeReplicatedJob x)
 
 -- | A 'ServiceSpecMode' with every field 'Nothing'.
 mkServiceSpecMode :: ServiceSpecMode
@@ -8846,11 +11795,23 @@ instance ToJSON ServiceSpecMode where
         , ("Replicated" .=) <$> serviceSpecModeReplicated x
         , ("ReplicatedJob" .=) <$> serviceSpecModeReplicatedJob x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Global" .=) (serviceSpecModeGlobal x)
+        , maybe mempty ("GlobalJob" .=) (serviceSpecModeGlobalJob x)
+        , maybe mempty ("Replicated" .=) (serviceSpecModeReplicated x)
+        , maybe mempty ("ReplicatedJob" .=) (serviceSpecModeReplicatedJob x)
+        ]
 
 data ServiceSpecModeReplicated = ServiceSpecModeReplicated
   { serviceSpecModeReplicatedReplicas :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceSpecModeReplicated where
+  rnf x =
+    rnf (serviceSpecModeReplicatedReplicas x)
 
 -- | A 'ServiceSpecModeReplicated' with every field 'Nothing'.
 mkServiceSpecModeReplicated :: ServiceSpecModeReplicated
@@ -8870,6 +11831,11 @@ instance ToJSON ServiceSpecModeReplicated where
       catMaybes
         [ ("Replicas" .=) <$> serviceSpecModeReplicatedReplicas x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Replicas" .=) (serviceSpecModeReplicatedReplicas x)
+        ]
 
 -- | The mode used for services with a finite number of tasks that run
 -- to a completed state.
@@ -8880,7 +11846,12 @@ data ServiceSpecModeReplicatedJob = ServiceSpecModeReplicatedJob
     -- state. If unset, will default to the value of \`MaxConcurrent\`
     serviceSpecModeReplicatedJobTotalCompletions :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceSpecModeReplicatedJob where
+  rnf x =
+    rnf (serviceSpecModeReplicatedJobMaxConcurrent x)
+    `seq` rnf (serviceSpecModeReplicatedJobTotalCompletions x)
 
 -- | A 'ServiceSpecModeReplicatedJob' with every field 'Nothing'.
 mkServiceSpecModeReplicatedJob :: ServiceSpecModeReplicatedJob
@@ -8902,6 +11873,12 @@ instance ToJSON ServiceSpecModeReplicatedJob where
       catMaybes
         [ ("MaxConcurrent" .=) <$> serviceSpecModeReplicatedJobMaxConcurrent x
         , ("TotalCompletions" .=) <$> serviceSpecModeReplicatedJobTotalCompletions x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("MaxConcurrent" .=) (serviceSpecModeReplicatedJobMaxConcurrent x)
+        , maybe mempty ("TotalCompletions" .=) (serviceSpecModeReplicatedJobTotalCompletions x)
         ]
 
 -- | Specification for the rollback strategy of the service.
@@ -8926,7 +11903,16 @@ data ServiceSpecRollbackConfig = ServiceSpecRollbackConfig
     -- unlimited parallelism).
     serviceSpecRollbackConfigParallelism :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceSpecRollbackConfig where
+  rnf x =
+    rnf (serviceSpecRollbackConfigDelay x)
+    `seq` rnf (serviceSpecRollbackConfigFailureAction x)
+    `seq` rnf (serviceSpecRollbackConfigMaxFailureRatio x)
+    `seq` rnf (serviceSpecRollbackConfigMonitor x)
+    `seq` rnf (serviceSpecRollbackConfigOrder x)
+    `seq` rnf (serviceSpecRollbackConfigParallelism x)
 
 -- | A 'ServiceSpecRollbackConfig' with every field 'Nothing'.
 mkServiceSpecRollbackConfig :: ServiceSpecRollbackConfig
@@ -8961,6 +11947,16 @@ instance ToJSON ServiceSpecRollbackConfig where
         , ("Order" .=) <$> serviceSpecRollbackConfigOrder x
         , ("Parallelism" .=) <$> serviceSpecRollbackConfigParallelism x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Delay" .=) (serviceSpecRollbackConfigDelay x)
+        , maybe mempty ("FailureAction" .=) (serviceSpecRollbackConfigFailureAction x)
+        , maybe mempty ("MaxFailureRatio" .=) (serviceSpecRollbackConfigMaxFailureRatio x)
+        , maybe mempty ("Monitor" .=) (serviceSpecRollbackConfigMonitor x)
+        , maybe mempty ("Order" .=) (serviceSpecRollbackConfigOrder x)
+        , maybe mempty ("Parallelism" .=) (serviceSpecRollbackConfigParallelism x)
+        ]
 
 -- | Action to take if an rolled back task fails to run, or stops
 -- running during the rollback.
@@ -8976,6 +11972,16 @@ data ServiceSpecRollbackConfigFailureAction
 
 instance Eq ServiceSpecRollbackConfigFailureAction where
   a == b = serviceSpecRollbackConfigFailureActionToText a == serviceSpecRollbackConfigFailureActionToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ServiceSpecRollbackConfigFailureAction where
+  compare = comparing serviceSpecRollbackConfigFailureActionToText
+
+instance NFData ServiceSpecRollbackConfigFailureAction where
+  rnf = rnf . serviceSpecRollbackConfigFailureActionToText
+
+instance Hashable ServiceSpecRollbackConfigFailureAction where
+  hashWithSalt salt = hashWithSalt salt . serviceSpecRollbackConfigFailureActionToText
 
 -- | The value as the API writes it.
 serviceSpecRollbackConfigFailureActionToText :: ServiceSpecRollbackConfigFailureAction -> Text
@@ -8996,6 +12002,7 @@ instance FromJSON ServiceSpecRollbackConfigFailureAction where
 
 instance ToJSON ServiceSpecRollbackConfigFailureAction where
   toJSON = String . serviceSpecRollbackConfigFailureActionToText
+  toEncoding = toEncoding . serviceSpecRollbackConfigFailureActionToText
 
 -- | The order of operations when rolling back a task. Either the old
 -- task is shut down before the new task is started, or the new task
@@ -9012,6 +12019,16 @@ data ServiceSpecRollbackConfigOrder
 
 instance Eq ServiceSpecRollbackConfigOrder where
   a == b = serviceSpecRollbackConfigOrderToText a == serviceSpecRollbackConfigOrderToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ServiceSpecRollbackConfigOrder where
+  compare = comparing serviceSpecRollbackConfigOrderToText
+
+instance NFData ServiceSpecRollbackConfigOrder where
+  rnf = rnf . serviceSpecRollbackConfigOrderToText
+
+instance Hashable ServiceSpecRollbackConfigOrder where
+  hashWithSalt salt = hashWithSalt salt . serviceSpecRollbackConfigOrderToText
 
 -- | The value as the API writes it.
 serviceSpecRollbackConfigOrderToText :: ServiceSpecRollbackConfigOrder -> Text
@@ -9032,6 +12049,7 @@ instance FromJSON ServiceSpecRollbackConfigOrder where
 
 instance ToJSON ServiceSpecRollbackConfigOrder where
   toJSON = String . serviceSpecRollbackConfigOrderToText
+  toEncoding = toEncoding . serviceSpecRollbackConfigOrderToText
 
 -- | Specification for the update strategy of the service.
 data ServiceSpecUpdateConfig = ServiceSpecUpdateConfig
@@ -9055,7 +12073,16 @@ data ServiceSpecUpdateConfig = ServiceSpecUpdateConfig
     -- unlimited parallelism).
     serviceSpecUpdateConfigParallelism :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceSpecUpdateConfig where
+  rnf x =
+    rnf (serviceSpecUpdateConfigDelay x)
+    `seq` rnf (serviceSpecUpdateConfigFailureAction x)
+    `seq` rnf (serviceSpecUpdateConfigMaxFailureRatio x)
+    `seq` rnf (serviceSpecUpdateConfigMonitor x)
+    `seq` rnf (serviceSpecUpdateConfigOrder x)
+    `seq` rnf (serviceSpecUpdateConfigParallelism x)
 
 -- | A 'ServiceSpecUpdateConfig' with every field 'Nothing'.
 mkServiceSpecUpdateConfig :: ServiceSpecUpdateConfig
@@ -9090,6 +12117,16 @@ instance ToJSON ServiceSpecUpdateConfig where
         , ("Order" .=) <$> serviceSpecUpdateConfigOrder x
         , ("Parallelism" .=) <$> serviceSpecUpdateConfigParallelism x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Delay" .=) (serviceSpecUpdateConfigDelay x)
+        , maybe mempty ("FailureAction" .=) (serviceSpecUpdateConfigFailureAction x)
+        , maybe mempty ("MaxFailureRatio" .=) (serviceSpecUpdateConfigMaxFailureRatio x)
+        , maybe mempty ("Monitor" .=) (serviceSpecUpdateConfigMonitor x)
+        , maybe mempty ("Order" .=) (serviceSpecUpdateConfigOrder x)
+        , maybe mempty ("Parallelism" .=) (serviceSpecUpdateConfigParallelism x)
+        ]
 
 -- | Action to take if an updated task fails to run, or stops running
 -- during the update.
@@ -9106,6 +12143,16 @@ data ServiceSpecUpdateConfigFailureAction
 
 instance Eq ServiceSpecUpdateConfigFailureAction where
   a == b = serviceSpecUpdateConfigFailureActionToText a == serviceSpecUpdateConfigFailureActionToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ServiceSpecUpdateConfigFailureAction where
+  compare = comparing serviceSpecUpdateConfigFailureActionToText
+
+instance NFData ServiceSpecUpdateConfigFailureAction where
+  rnf = rnf . serviceSpecUpdateConfigFailureActionToText
+
+instance Hashable ServiceSpecUpdateConfigFailureAction where
+  hashWithSalt salt = hashWithSalt salt . serviceSpecUpdateConfigFailureActionToText
 
 -- | The value as the API writes it.
 serviceSpecUpdateConfigFailureActionToText :: ServiceSpecUpdateConfigFailureAction -> Text
@@ -9128,6 +12175,7 @@ instance FromJSON ServiceSpecUpdateConfigFailureAction where
 
 instance ToJSON ServiceSpecUpdateConfigFailureAction where
   toJSON = String . serviceSpecUpdateConfigFailureActionToText
+  toEncoding = toEncoding . serviceSpecUpdateConfigFailureActionToText
 
 -- | The order of operations when rolling out an updated task. Either
 -- the old task is shut down before the new task is started, or the
@@ -9144,6 +12192,16 @@ data ServiceSpecUpdateConfigOrder
 
 instance Eq ServiceSpecUpdateConfigOrder where
   a == b = serviceSpecUpdateConfigOrderToText a == serviceSpecUpdateConfigOrderToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ServiceSpecUpdateConfigOrder where
+  compare = comparing serviceSpecUpdateConfigOrderToText
+
+instance NFData ServiceSpecUpdateConfigOrder where
+  rnf = rnf . serviceSpecUpdateConfigOrderToText
+
+instance Hashable ServiceSpecUpdateConfigOrder where
+  hashWithSalt salt = hashWithSalt salt . serviceSpecUpdateConfigOrderToText
 
 -- | The value as the API writes it.
 serviceSpecUpdateConfigOrderToText :: ServiceSpecUpdateConfigOrder -> Text
@@ -9164,12 +12222,17 @@ instance FromJSON ServiceSpecUpdateConfigOrder where
 
 instance ToJSON ServiceSpecUpdateConfigOrder where
   toJSON = String . serviceSpecUpdateConfigOrderToText
+  toEncoding = toEncoding . serviceSpecUpdateConfigOrderToText
 
 data ServiceUpdateResponse = ServiceUpdateResponse
   { -- | Optional warning messages
     serviceUpdateResponseWarnings :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceUpdateResponse where
+  rnf x =
+    rnf (serviceUpdateResponseWarnings x)
 
 -- | A 'ServiceUpdateResponse' with every field 'Nothing'.
 mkServiceUpdateResponse :: ServiceUpdateResponse
@@ -9189,6 +12252,11 @@ instance ToJSON ServiceUpdateResponse where
       catMaybes
         [ ("Warnings" .=) <$> serviceUpdateResponseWarnings x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Warnings" .=) (serviceUpdateResponseWarnings x)
+        ]
 
 -- | The status of a service update.
 data ServiceUpdateStatus = ServiceUpdateStatus
@@ -9197,7 +12265,14 @@ data ServiceUpdateStatus = ServiceUpdateStatus
   , serviceUpdateStatusStartedAt :: Maybe Text
   , serviceUpdateStatusState :: Maybe ServiceUpdateStatusState
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ServiceUpdateStatus where
+  rnf x =
+    rnf (serviceUpdateStatusCompletedAt x)
+    `seq` rnf (serviceUpdateStatusMessage x)
+    `seq` rnf (serviceUpdateStatusStartedAt x)
+    `seq` rnf (serviceUpdateStatusState x)
 
 -- | A 'ServiceUpdateStatus' with every field 'Nothing'.
 mkServiceUpdateStatus :: ServiceUpdateStatus
@@ -9226,6 +12301,14 @@ instance ToJSON ServiceUpdateStatus where
         , ("StartedAt" .=) <$> serviceUpdateStatusStartedAt x
         , ("State" .=) <$> serviceUpdateStatusState x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CompletedAt" .=) (serviceUpdateStatusCompletedAt x)
+        , maybe mempty ("Message" .=) (serviceUpdateStatusMessage x)
+        , maybe mempty ("StartedAt" .=) (serviceUpdateStatusStartedAt x)
+        , maybe mempty ("State" .=) (serviceUpdateStatusState x)
+        ]
 
 data ServiceUpdateStatusState
   = ServiceUpdateStatusStateUpdating
@@ -9240,6 +12323,16 @@ data ServiceUpdateStatusState
 
 instance Eq ServiceUpdateStatusState where
   a == b = serviceUpdateStatusStateToText a == serviceUpdateStatusStateToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord ServiceUpdateStatusState where
+  compare = comparing serviceUpdateStatusStateToText
+
+instance NFData ServiceUpdateStatusState where
+  rnf = rnf . serviceUpdateStatusStateToText
+
+instance Hashable ServiceUpdateStatusState where
+  hashWithSalt salt = hashWithSalt salt . serviceUpdateStatusStateToText
 
 -- | The value as the API writes it.
 serviceUpdateStatusStateToText :: ServiceUpdateStatusState -> Text
@@ -9262,6 +12355,7 @@ instance FromJSON ServiceUpdateStatusState where
 
 instance ToJSON ServiceUpdateStatusState where
   toJSON = String . serviceUpdateStatusStateToText
+  toEncoding = toEncoding . serviceUpdateStatusStateToText
 
 data Swarm = Swarm
   { -- | Date and time at which the swarm was initialised in
@@ -9289,7 +12383,21 @@ data Swarm = Swarm
     swarmUpdatedAt :: Maybe Text
   , swarmVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Swarm where
+  rnf x =
+    rnf (swarmCreatedAt x)
+    `seq` rnf (swarmDataPathPort x)
+    `seq` rnf (swarmDefaultAddrPool x)
+    `seq` rnf (swarmID x)
+    `seq` rnf (swarmJoinTokens x)
+    `seq` rnf (swarmRootRotationInProgress x)
+    `seq` rnf (swarmSpec x)
+    `seq` rnf (swarmSubnetSize x)
+    `seq` rnf (swarmTLSInfo x)
+    `seq` rnf (swarmUpdatedAt x)
+    `seq` rnf (swarmVersion x)
 
 -- | A 'Swarm' with every field 'Nothing'.
 mkSwarm :: Swarm
@@ -9339,6 +12447,21 @@ instance ToJSON Swarm where
         , ("UpdatedAt" .=) <$> swarmUpdatedAt x
         , ("Version" .=) <$> swarmVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CreatedAt" .=) (swarmCreatedAt x)
+        , maybe mempty ("DataPathPort" .=) (swarmDataPathPort x)
+        , maybe mempty ("DefaultAddrPool" .=) (swarmDefaultAddrPool x)
+        , maybe mempty ("ID" .=) (swarmID x)
+        , maybe mempty ("JoinTokens" .=) (swarmJoinTokens x)
+        , maybe mempty ("RootRotationInProgress" .=) (swarmRootRotationInProgress x)
+        , maybe mempty ("Spec" .=) (swarmSpec x)
+        , maybe mempty ("SubnetSize" .=) (swarmSubnetSize x)
+        , maybe mempty ("TLSInfo" .=) (swarmTLSInfo x)
+        , maybe mempty ("UpdatedAt" .=) (swarmUpdatedAt x)
+        , maybe mempty ("Version" .=) (swarmVersion x)
+        ]
 
 -- | Represents generic information about swarm.
 data SwarmInfo = SwarmInfo
@@ -9358,7 +12481,19 @@ data SwarmInfo = SwarmInfo
   , -- | List of ID\'s and addresses of other managers in the swarm.
     swarmInfoRemoteManagers :: Maybe [PeerNode]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmInfo where
+  rnf x =
+    rnf (swarmInfoCluster x)
+    `seq` rnf (swarmInfoControlAvailable x)
+    `seq` rnf (swarmInfoError x)
+    `seq` rnf (swarmInfoLocalNodeState x)
+    `seq` rnf (swarmInfoManagers x)
+    `seq` rnf (swarmInfoNodeAddr x)
+    `seq` rnf (swarmInfoNodeID x)
+    `seq` rnf (swarmInfoNodes x)
+    `seq` rnf (swarmInfoRemoteManagers x)
 
 -- | A 'SwarmInfo' with every field 'Nothing'.
 mkSwarmInfo :: SwarmInfo
@@ -9402,6 +12537,19 @@ instance ToJSON SwarmInfo where
         , ("Nodes" .=) <$> swarmInfoNodes x
         , ("RemoteManagers" .=) <$> swarmInfoRemoteManagers x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Cluster" .=) (swarmInfoCluster x)
+        , maybe mempty ("ControlAvailable" .=) (swarmInfoControlAvailable x)
+        , maybe mempty ("Error" .=) (swarmInfoError x)
+        , maybe mempty ("LocalNodeState" .=) (swarmInfoLocalNodeState x)
+        , maybe mempty ("Managers" .=) (swarmInfoManagers x)
+        , maybe mempty ("NodeAddr" .=) (swarmInfoNodeAddr x)
+        , maybe mempty ("NodeID" .=) (swarmInfoNodeID x)
+        , maybe mempty ("Nodes" .=) (swarmInfoNodes x)
+        , maybe mempty ("RemoteManagers" .=) (swarmInfoRemoteManagers x)
+        ]
 
 data SwarmInitRequest = SwarmInitRequest
   { -- | Externally reachable address advertised to other nodes. This
@@ -9443,7 +12591,18 @@ data SwarmInitRequest = SwarmInitRequest
     -- from the default subnet pool.
     swarmInitRequestSubnetSize :: Maybe Word32
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmInitRequest where
+  rnf x =
+    rnf (swarmInitRequestAdvertiseAddr x)
+    `seq` rnf (swarmInitRequestDataPathAddr x)
+    `seq` rnf (swarmInitRequestDataPathPort x)
+    `seq` rnf (swarmInitRequestDefaultAddrPool x)
+    `seq` rnf (swarmInitRequestForceNewCluster x)
+    `seq` rnf (swarmInitRequestListenAddr x)
+    `seq` rnf (swarmInitRequestSpec x)
+    `seq` rnf (swarmInitRequestSubnetSize x)
 
 -- | A 'SwarmInitRequest' with every field 'Nothing'.
 mkSwarmInitRequest :: SwarmInitRequest
@@ -9484,6 +12643,18 @@ instance ToJSON SwarmInitRequest where
         , ("Spec" .=) <$> swarmInitRequestSpec x
         , ("SubnetSize" .=) <$> swarmInitRequestSubnetSize x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AdvertiseAddr" .=) (swarmInitRequestAdvertiseAddr x)
+        , maybe mempty ("DataPathAddr" .=) (swarmInitRequestDataPathAddr x)
+        , maybe mempty ("DataPathPort" .=) (swarmInitRequestDataPathPort x)
+        , maybe mempty ("DefaultAddrPool" .=) (swarmInitRequestDefaultAddrPool x)
+        , maybe mempty ("ForceNewCluster" .=) (swarmInitRequestForceNewCluster x)
+        , maybe mempty ("ListenAddr" .=) (swarmInitRequestListenAddr x)
+        , maybe mempty ("Spec" .=) (swarmInitRequestSpec x)
+        , maybe mempty ("SubnetSize" .=) (swarmInitRequestSubnetSize x)
+        ]
 
 data SwarmJoinRequest = SwarmJoinRequest
   { -- | Externally reachable address advertised to other nodes. This
@@ -9515,7 +12686,15 @@ data SwarmJoinRequest = SwarmJoinRequest
   , -- | Addresses of manager nodes already participating in the swarm.
     swarmJoinRequestRemoteAddrs :: [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmJoinRequest where
+  rnf x =
+    rnf (swarmJoinRequestAdvertiseAddr x)
+    `seq` rnf (swarmJoinRequestDataPathAddr x)
+    `seq` rnf (swarmJoinRequestJoinToken x)
+    `seq` rnf (swarmJoinRequestListenAddr x)
+    `seq` rnf (swarmJoinRequestRemoteAddrs x)
 
 -- | A 'SwarmJoinRequest' with the required fields given and the others 'Nothing'.
 mkSwarmJoinRequest :: Text -> Text -> [Text] -> SwarmJoinRequest
@@ -9547,6 +12726,15 @@ instance ToJSON SwarmJoinRequest where
         , Just ("ListenAddr" .= swarmJoinRequestListenAddr x)
         , Just ("RemoteAddrs" .= swarmJoinRequestRemoteAddrs x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AdvertiseAddr" .=) (swarmJoinRequestAdvertiseAddr x)
+        , maybe mempty ("DataPathAddr" .=) (swarmJoinRequestDataPathAddr x)
+        , "JoinToken" .= swarmJoinRequestJoinToken x
+        , "ListenAddr" .= swarmJoinRequestListenAddr x
+        , "RemoteAddrs" .= swarmJoinRequestRemoteAddrs x
+        ]
 
 -- | User modifiable swarm configuration.
 data SwarmSpec = SwarmSpec
@@ -9567,7 +12755,18 @@ data SwarmSpec = SwarmSpec
   , -- | Defaults for creating tasks in this cluster.
     swarmSpecTaskDefaults :: Maybe SwarmSpecTaskDefaults
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpec where
+  rnf x =
+    rnf (swarmSpecCAConfig x)
+    `seq` rnf (swarmSpecDispatcher x)
+    `seq` rnf (swarmSpecEncryptionConfig x)
+    `seq` rnf (swarmSpecLabels x)
+    `seq` rnf (swarmSpecName x)
+    `seq` rnf (swarmSpecOrchestration x)
+    `seq` rnf (swarmSpecRaft x)
+    `seq` rnf (swarmSpecTaskDefaults x)
 
 -- | A 'SwarmSpec' with every field 'Nothing'.
 mkSwarmSpec :: SwarmSpec
@@ -9608,6 +12807,18 @@ instance ToJSON SwarmSpec where
         , ("Raft" .=) <$> swarmSpecRaft x
         , ("TaskDefaults" .=) <$> swarmSpecTaskDefaults x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CAConfig" .=) (swarmSpecCAConfig x)
+        , maybe mempty ("Dispatcher" .=) (swarmSpecDispatcher x)
+        , maybe mempty ("EncryptionConfig" .=) (swarmSpecEncryptionConfig x)
+        , maybe mempty ("Labels" .=) (swarmSpecLabels x)
+        , maybe mempty ("Name" .=) (swarmSpecName x)
+        , maybe mempty ("Orchestration" .=) (swarmSpecOrchestration x)
+        , maybe mempty ("Raft" .=) (swarmSpecRaft x)
+        , maybe mempty ("TaskDefaults" .=) (swarmSpecTaskDefaults x)
+        ]
 
 -- | CA configuration.
 data SwarmSpecCAConfig = SwarmSpecCAConfig
@@ -9627,7 +12838,15 @@ data SwarmSpecCAConfig = SwarmSpecCAConfig
     -- in PEM format.
     swarmSpecCAConfigSigningCAKey :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecCAConfig where
+  rnf x =
+    rnf (swarmSpecCAConfigExternalCAs x)
+    `seq` rnf (swarmSpecCAConfigForceRotate x)
+    `seq` rnf (swarmSpecCAConfigNodeCertExpiry x)
+    `seq` rnf (swarmSpecCAConfigSigningCACert x)
+    `seq` rnf (swarmSpecCAConfigSigningCAKey x)
 
 -- | A 'SwarmSpecCAConfig' with every field 'Nothing'.
 mkSwarmSpecCAConfig :: SwarmSpecCAConfig
@@ -9659,6 +12878,15 @@ instance ToJSON SwarmSpecCAConfig where
         , ("SigningCACert" .=) <$> swarmSpecCAConfigSigningCACert x
         , ("SigningCAKey" .=) <$> swarmSpecCAConfigSigningCAKey x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ExternalCAs" .=) (swarmSpecCAConfigExternalCAs x)
+        , maybe mempty ("ForceRotate" .=) (swarmSpecCAConfigForceRotate x)
+        , maybe mempty ("NodeCertExpiry" .=) (swarmSpecCAConfigNodeCertExpiry x)
+        , maybe mempty ("SigningCACert" .=) (swarmSpecCAConfigSigningCACert x)
+        , maybe mempty ("SigningCAKey" .=) (swarmSpecCAConfigSigningCAKey x)
+        ]
 
 data SwarmSpecCAConfigExternalCAsItem = SwarmSpecCAConfigExternalCAsItem
   { -- | The root CA certificate (in PEM format) this external CA uses
@@ -9674,7 +12902,14 @@ data SwarmSpecCAConfigExternalCAsItem = SwarmSpecCAConfigExternalCAsItem
   , -- | URL where certificate signing requests should be sent.
     swarmSpecCAConfigExternalCAsItemURL :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecCAConfigExternalCAsItem where
+  rnf x =
+    rnf (swarmSpecCAConfigExternalCAsItemCACert x)
+    `seq` rnf (swarmSpecCAConfigExternalCAsItemOptions x)
+    `seq` rnf (swarmSpecCAConfigExternalCAsItemProtocol x)
+    `seq` rnf (swarmSpecCAConfigExternalCAsItemURL x)
 
 -- | A 'SwarmSpecCAConfigExternalCAsItem' with every field 'Nothing'.
 mkSwarmSpecCAConfigExternalCAsItem :: SwarmSpecCAConfigExternalCAsItem
@@ -9703,6 +12938,14 @@ instance ToJSON SwarmSpecCAConfigExternalCAsItem where
         , ("Protocol" .=) <$> swarmSpecCAConfigExternalCAsItemProtocol x
         , ("URL" .=) <$> swarmSpecCAConfigExternalCAsItemURL x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CACert" .=) (swarmSpecCAConfigExternalCAsItemCACert x)
+        , maybe mempty ("Options" .=) (swarmSpecCAConfigExternalCAsItemOptions x)
+        , maybe mempty ("Protocol" .=) (swarmSpecCAConfigExternalCAsItemProtocol x)
+        , maybe mempty ("URL" .=) (swarmSpecCAConfigExternalCAsItemURL x)
+        ]
 
 -- | Protocol for communication with the external CA (currently
 -- only \`cfssl\` is supported).
@@ -9717,6 +12960,16 @@ data SwarmSpecCAConfigExternalCAsItemProtocol
 
 instance Eq SwarmSpecCAConfigExternalCAsItemProtocol where
   a == b = swarmSpecCAConfigExternalCAsItemProtocolToText a == swarmSpecCAConfigExternalCAsItemProtocolToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord SwarmSpecCAConfigExternalCAsItemProtocol where
+  compare = comparing swarmSpecCAConfigExternalCAsItemProtocolToText
+
+instance NFData SwarmSpecCAConfigExternalCAsItemProtocol where
+  rnf = rnf . swarmSpecCAConfigExternalCAsItemProtocolToText
+
+instance Hashable SwarmSpecCAConfigExternalCAsItemProtocol where
+  hashWithSalt salt = hashWithSalt salt . swarmSpecCAConfigExternalCAsItemProtocolToText
 
 -- | The value as the API writes it.
 swarmSpecCAConfigExternalCAsItemProtocolToText :: SwarmSpecCAConfigExternalCAsItemProtocol -> Text
@@ -9735,13 +12988,18 @@ instance FromJSON SwarmSpecCAConfigExternalCAsItemProtocol where
 
 instance ToJSON SwarmSpecCAConfigExternalCAsItemProtocol where
   toJSON = String . swarmSpecCAConfigExternalCAsItemProtocolToText
+  toEncoding = toEncoding . swarmSpecCAConfigExternalCAsItemProtocolToText
 
 -- | Dispatcher configuration.
 data SwarmSpecDispatcher = SwarmSpecDispatcher
   { -- | The delay for an agent to send a heartbeat to the dispatcher.
     swarmSpecDispatcherHeartbeatPeriod :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecDispatcher where
+  rnf x =
+    rnf (swarmSpecDispatcherHeartbeatPeriod x)
 
 -- | A 'SwarmSpecDispatcher' with every field 'Nothing'.
 mkSwarmSpecDispatcher :: SwarmSpecDispatcher
@@ -9761,6 +13019,11 @@ instance ToJSON SwarmSpecDispatcher where
       catMaybes
         [ ("HeartbeatPeriod" .=) <$> swarmSpecDispatcherHeartbeatPeriod x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("HeartbeatPeriod" .=) (swarmSpecDispatcherHeartbeatPeriod x)
+        ]
 
 -- | Parameters related to encryption-at-rest.
 data SwarmSpecEncryptionConfig = SwarmSpecEncryptionConfig
@@ -9768,7 +13031,11 @@ data SwarmSpecEncryptionConfig = SwarmSpecEncryptionConfig
     -- managers.
     swarmSpecEncryptionConfigAutoLockManagers :: Maybe Bool
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecEncryptionConfig where
+  rnf x =
+    rnf (swarmSpecEncryptionConfigAutoLockManagers x)
 
 -- | A 'SwarmSpecEncryptionConfig' with every field 'Nothing'.
 mkSwarmSpecEncryptionConfig :: SwarmSpecEncryptionConfig
@@ -9788,6 +13055,11 @@ instance ToJSON SwarmSpecEncryptionConfig where
       catMaybes
         [ ("AutoLockManagers" .=) <$> swarmSpecEncryptionConfigAutoLockManagers x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AutoLockManagers" .=) (swarmSpecEncryptionConfigAutoLockManagers x)
+        ]
 
 -- | Orchestration configuration.
 data SwarmSpecOrchestration = SwarmSpecOrchestration
@@ -9795,7 +13067,11 @@ data SwarmSpecOrchestration = SwarmSpecOrchestration
     -- negative, never remove completed or failed tasks.
     swarmSpecOrchestrationTaskHistoryRetentionLimit :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecOrchestration where
+  rnf x =
+    rnf (swarmSpecOrchestrationTaskHistoryRetentionLimit x)
 
 -- | A 'SwarmSpecOrchestration' with every field 'Nothing'.
 mkSwarmSpecOrchestration :: SwarmSpecOrchestration
@@ -9814,6 +13090,11 @@ instance ToJSON SwarmSpecOrchestration where
     object $
       catMaybes
         [ ("TaskHistoryRetentionLimit" .=) <$> swarmSpecOrchestrationTaskHistoryRetentionLimit x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("TaskHistoryRetentionLimit" .=) (swarmSpecOrchestrationTaskHistoryRetentionLimit x)
         ]
 
 -- | Raft configuration.
@@ -9839,7 +13120,15 @@ data SwarmSpecRaft = SwarmSpecRaft
   , -- | The number of log entries between snapshots.
     swarmSpecRaftSnapshotInterval :: Maybe Word64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecRaft where
+  rnf x =
+    rnf (swarmSpecRaftElectionTick x)
+    `seq` rnf (swarmSpecRaftHeartbeatTick x)
+    `seq` rnf (swarmSpecRaftKeepOldSnapshots x)
+    `seq` rnf (swarmSpecRaftLogEntriesForSlowFollowers x)
+    `seq` rnf (swarmSpecRaftSnapshotInterval x)
 
 -- | A 'SwarmSpecRaft' with every field 'Nothing'.
 mkSwarmSpecRaft :: SwarmSpecRaft
@@ -9871,6 +13160,15 @@ instance ToJSON SwarmSpecRaft where
         , ("LogEntriesForSlowFollowers" .=) <$> swarmSpecRaftLogEntriesForSlowFollowers x
         , ("SnapshotInterval" .=) <$> swarmSpecRaftSnapshotInterval x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ElectionTick" .=) (swarmSpecRaftElectionTick x)
+        , maybe mempty ("HeartbeatTick" .=) (swarmSpecRaftHeartbeatTick x)
+        , maybe mempty ("KeepOldSnapshots" .=) (swarmSpecRaftKeepOldSnapshots x)
+        , maybe mempty ("LogEntriesForSlowFollowers" .=) (swarmSpecRaftLogEntriesForSlowFollowers x)
+        , maybe mempty ("SnapshotInterval" .=) (swarmSpecRaftSnapshotInterval x)
+        ]
 
 -- | Defaults for creating tasks in this cluster.
 data SwarmSpecTaskDefaults = SwarmSpecTaskDefaults
@@ -9881,7 +13179,11 @@ data SwarmSpecTaskDefaults = SwarmSpecTaskDefaults
     -- to use their previously configured log driver until recreated.
     swarmSpecTaskDefaultsLogDriver :: Maybe SwarmSpecTaskDefaultsLogDriver
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecTaskDefaults where
+  rnf x =
+    rnf (swarmSpecTaskDefaultsLogDriver x)
 
 -- | A 'SwarmSpecTaskDefaults' with every field 'Nothing'.
 mkSwarmSpecTaskDefaults :: SwarmSpecTaskDefaults
@@ -9901,6 +13203,11 @@ instance ToJSON SwarmSpecTaskDefaults where
       catMaybes
         [ ("LogDriver" .=) <$> swarmSpecTaskDefaultsLogDriver x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("LogDriver" .=) (swarmSpecTaskDefaultsLogDriver x)
+        ]
 
 -- | The log driver to use for tasks created in the orchestrator if
 -- unspecified by a service.
@@ -9914,7 +13221,12 @@ data SwarmSpecTaskDefaultsLogDriver = SwarmSpecTaskDefaultsLogDriver
     -- as key\/value pairs.
     swarmSpecTaskDefaultsLogDriverOptions :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmSpecTaskDefaultsLogDriver where
+  rnf x =
+    rnf (swarmSpecTaskDefaultsLogDriverName x)
+    `seq` rnf (swarmSpecTaskDefaultsLogDriverOptions x)
 
 -- | A 'SwarmSpecTaskDefaultsLogDriver' with every field 'Nothing'.
 mkSwarmSpecTaskDefaultsLogDriver :: SwarmSpecTaskDefaultsLogDriver
@@ -9937,12 +13249,22 @@ instance ToJSON SwarmSpecTaskDefaultsLogDriver where
         [ ("Name" .=) <$> swarmSpecTaskDefaultsLogDriverName x
         , ("Options" .=) <$> swarmSpecTaskDefaultsLogDriverOptions x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Name" .=) (swarmSpecTaskDefaultsLogDriverName x)
+        , maybe mempty ("Options" .=) (swarmSpecTaskDefaultsLogDriverOptions x)
+        ]
 
 data SwarmUnlockRequest = SwarmUnlockRequest
   { -- | The swarm\'s unlock key.
     swarmUnlockRequestUnlockKey :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SwarmUnlockRequest where
+  rnf x =
+    rnf (swarmUnlockRequestUnlockKey x)
 
 -- | A 'SwarmUnlockRequest' with every field 'Nothing'.
 mkSwarmUnlockRequest :: SwarmUnlockRequest
@@ -9962,6 +13284,11 @@ instance ToJSON SwarmUnlockRequest where
       catMaybes
         [ ("UnlockKey" .=) <$> swarmUnlockRequestUnlockKey x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("UnlockKey" .=) (swarmUnlockRequestUnlockKey x)
+        ]
 
 data SystemAuthResponse = SystemAuthResponse
   { -- | An opaque token used to authenticate a user after a successful login
@@ -9969,7 +13296,12 @@ data SystemAuthResponse = SystemAuthResponse
   , -- | The status of the authentication
     systemAuthResponseStatus :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemAuthResponse where
+  rnf x =
+    rnf (systemAuthResponseIdentityToken x)
+    `seq` rnf (systemAuthResponseStatus x)
 
 -- | A 'SystemAuthResponse' with the required fields given and the others 'Nothing'.
 mkSystemAuthResponse :: Text -> SystemAuthResponse
@@ -9992,6 +13324,12 @@ instance ToJSON SystemAuthResponse where
         [ ("IdentityToken" .=) <$> systemAuthResponseIdentityToken x
         , Just ("Status" .= systemAuthResponseStatus x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("IdentityToken" .=) (systemAuthResponseIdentityToken x)
+        , "Status" .= systemAuthResponseStatus x
+        ]
 
 data SystemDataUsageResponse = SystemDataUsageResponse
   { systemDataUsageResponseBuildCache :: Maybe [BuildCache]
@@ -10000,7 +13338,15 @@ data SystemDataUsageResponse = SystemDataUsageResponse
   , systemDataUsageResponseLayersSize :: Maybe Int64
   , systemDataUsageResponseVolumes :: Maybe [Volume]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemDataUsageResponse where
+  rnf x =
+    rnf (systemDataUsageResponseBuildCache x)
+    `seq` rnf (systemDataUsageResponseContainers x)
+    `seq` rnf (systemDataUsageResponseImages x)
+    `seq` rnf (systemDataUsageResponseLayersSize x)
+    `seq` rnf (systemDataUsageResponseVolumes x)
 
 -- | A 'SystemDataUsageResponse' with every field 'Nothing'.
 mkSystemDataUsageResponse :: SystemDataUsageResponse
@@ -10031,6 +13377,15 @@ instance ToJSON SystemDataUsageResponse where
         , ("Images" .=) <$> systemDataUsageResponseImages x
         , ("LayersSize" .=) <$> systemDataUsageResponseLayersSize x
         , ("Volumes" .=) <$> systemDataUsageResponseVolumes x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("BuildCache" .=) (systemDataUsageResponseBuildCache x)
+        , maybe mempty ("Containers" .=) (systemDataUsageResponseContainers x)
+        , maybe mempty ("Images" .=) (systemDataUsageResponseImages x)
+        , maybe mempty ("LayersSize" .=) (systemDataUsageResponseLayersSize x)
+        , maybe mempty ("Volumes" .=) (systemDataUsageResponseVolumes x)
         ]
 
 data SystemInfo = SystemInfo
@@ -10282,7 +13637,71 @@ data SystemInfo = SystemInfo
     -- These messages can be printed by the client as information to the user.
     systemInfoWarnings :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemInfo where
+  rnf x =
+    rnf (systemInfoArchitecture x)
+    `seq` rnf (systemInfoBridgeNfIp6tables x)
+    `seq` rnf (systemInfoBridgeNfIptables x)
+    `seq` rnf (systemInfoCDISpecDirs x)
+    `seq` rnf (systemInfoCPUSet x)
+    `seq` rnf (systemInfoCPUShares x)
+    `seq` rnf (systemInfoCgroupDriver x)
+    `seq` rnf (systemInfoCgroupVersion x)
+    `seq` rnf (systemInfoContainerdCommit x)
+    `seq` rnf (systemInfoContainers x)
+    `seq` rnf (systemInfoContainersPaused x)
+    `seq` rnf (systemInfoContainersRunning x)
+    `seq` rnf (systemInfoContainersStopped x)
+    `seq` rnf (systemInfoCpuCfsPeriod x)
+    `seq` rnf (systemInfoCpuCfsQuota x)
+    `seq` rnf (systemInfoDebug x)
+    `seq` rnf (systemInfoDefaultAddressPools x)
+    `seq` rnf (systemInfoDefaultRuntime x)
+    `seq` rnf (systemInfoDockerRootDir x)
+    `seq` rnf (systemInfoDriver x)
+    `seq` rnf (systemInfoDriverStatus x)
+    `seq` rnf (systemInfoExperimentalBuild x)
+    `seq` rnf (systemInfoGenericResources x)
+    `seq` rnf (systemInfoHttpProxy x)
+    `seq` rnf (systemInfoHttpsProxy x)
+    `seq` rnf (systemInfoID x)
+    `seq` rnf (systemInfoIPv4Forwarding x)
+    `seq` rnf (systemInfoImages x)
+    `seq` rnf (systemInfoIndexServerAddress x)
+    `seq` rnf (systemInfoInitBinary x)
+    `seq` rnf (systemInfoInitCommit x)
+    `seq` rnf (systemInfoIsolation x)
+    `seq` rnf (systemInfoKernelMemoryTCP x)
+    `seq` rnf (systemInfoKernelVersion x)
+    `seq` rnf (systemInfoLabels x)
+    `seq` rnf (systemInfoLiveRestoreEnabled x)
+    `seq` rnf (systemInfoLoggingDriver x)
+    `seq` rnf (systemInfoMemTotal x)
+    `seq` rnf (systemInfoMemoryLimit x)
+    `seq` rnf (systemInfoNCPU x)
+    `seq` rnf (systemInfoNEventsListener x)
+    `seq` rnf (systemInfoNFd x)
+    `seq` rnf (systemInfoNGoroutines x)
+    `seq` rnf (systemInfoName x)
+    `seq` rnf (systemInfoNoProxy x)
+    `seq` rnf (systemInfoOSType x)
+    `seq` rnf (systemInfoOSVersion x)
+    `seq` rnf (systemInfoOomKillDisable x)
+    `seq` rnf (systemInfoOperatingSystem x)
+    `seq` rnf (systemInfoPidsLimit x)
+    `seq` rnf (systemInfoPlugins x)
+    `seq` rnf (systemInfoProductLicense x)
+    `seq` rnf (systemInfoRegistryConfig x)
+    `seq` rnf (systemInfoRuncCommit x)
+    `seq` rnf (systemInfoRuntimes x)
+    `seq` rnf (systemInfoSecurityOptions x)
+    `seq` rnf (systemInfoServerVersion x)
+    `seq` rnf (systemInfoSwapLimit x)
+    `seq` rnf (systemInfoSwarm x)
+    `seq` rnf (systemInfoSystemTime x)
+    `seq` rnf (systemInfoWarnings x)
 
 -- | A 'SystemInfo' with every field 'Nothing'.
 mkSystemInfo :: SystemInfo
@@ -10482,6 +13901,71 @@ instance ToJSON SystemInfo where
         , ("SystemTime" .=) <$> systemInfoSystemTime x
         , ("Warnings" .=) <$> systemInfoWarnings x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Architecture" .=) (systemInfoArchitecture x)
+        , maybe mempty ("BridgeNfIp6tables" .=) (systemInfoBridgeNfIp6tables x)
+        , maybe mempty ("BridgeNfIptables" .=) (systemInfoBridgeNfIptables x)
+        , maybe mempty ("CDISpecDirs" .=) (systemInfoCDISpecDirs x)
+        , maybe mempty ("CPUSet" .=) (systemInfoCPUSet x)
+        , maybe mempty ("CPUShares" .=) (systemInfoCPUShares x)
+        , maybe mempty ("CgroupDriver" .=) (systemInfoCgroupDriver x)
+        , maybe mempty ("CgroupVersion" .=) (systemInfoCgroupVersion x)
+        , maybe mempty ("ContainerdCommit" .=) (systemInfoContainerdCommit x)
+        , maybe mempty ("Containers" .=) (systemInfoContainers x)
+        , maybe mempty ("ContainersPaused" .=) (systemInfoContainersPaused x)
+        , maybe mempty ("ContainersRunning" .=) (systemInfoContainersRunning x)
+        , maybe mempty ("ContainersStopped" .=) (systemInfoContainersStopped x)
+        , maybe mempty ("CpuCfsPeriod" .=) (systemInfoCpuCfsPeriod x)
+        , maybe mempty ("CpuCfsQuota" .=) (systemInfoCpuCfsQuota x)
+        , maybe mempty ("Debug" .=) (systemInfoDebug x)
+        , maybe mempty ("DefaultAddressPools" .=) (systemInfoDefaultAddressPools x)
+        , maybe mempty ("DefaultRuntime" .=) (systemInfoDefaultRuntime x)
+        , maybe mempty ("DockerRootDir" .=) (systemInfoDockerRootDir x)
+        , maybe mempty ("Driver" .=) (systemInfoDriver x)
+        , maybe mempty ("DriverStatus" .=) (systemInfoDriverStatus x)
+        , maybe mempty ("ExperimentalBuild" .=) (systemInfoExperimentalBuild x)
+        , maybe mempty ("GenericResources" .=) (systemInfoGenericResources x)
+        , maybe mempty ("HttpProxy" .=) (systemInfoHttpProxy x)
+        , maybe mempty ("HttpsProxy" .=) (systemInfoHttpsProxy x)
+        , maybe mempty ("ID" .=) (systemInfoID x)
+        , maybe mempty ("IPv4Forwarding" .=) (systemInfoIPv4Forwarding x)
+        , maybe mempty ("Images" .=) (systemInfoImages x)
+        , maybe mempty ("IndexServerAddress" .=) (systemInfoIndexServerAddress x)
+        , maybe mempty ("InitBinary" .=) (systemInfoInitBinary x)
+        , maybe mempty ("InitCommit" .=) (systemInfoInitCommit x)
+        , maybe mempty ("Isolation" .=) (systemInfoIsolation x)
+        , maybe mempty ("KernelMemoryTCP" .=) (systemInfoKernelMemoryTCP x)
+        , maybe mempty ("KernelVersion" .=) (systemInfoKernelVersion x)
+        , maybe mempty ("Labels" .=) (systemInfoLabels x)
+        , maybe mempty ("LiveRestoreEnabled" .=) (systemInfoLiveRestoreEnabled x)
+        , maybe mempty ("LoggingDriver" .=) (systemInfoLoggingDriver x)
+        , maybe mempty ("MemTotal" .=) (systemInfoMemTotal x)
+        , maybe mempty ("MemoryLimit" .=) (systemInfoMemoryLimit x)
+        , maybe mempty ("NCPU" .=) (systemInfoNCPU x)
+        , maybe mempty ("NEventsListener" .=) (systemInfoNEventsListener x)
+        , maybe mempty ("NFd" .=) (systemInfoNFd x)
+        , maybe mempty ("NGoroutines" .=) (systemInfoNGoroutines x)
+        , maybe mempty ("Name" .=) (systemInfoName x)
+        , maybe mempty ("NoProxy" .=) (systemInfoNoProxy x)
+        , maybe mempty ("OSType" .=) (systemInfoOSType x)
+        , maybe mempty ("OSVersion" .=) (systemInfoOSVersion x)
+        , maybe mempty ("OomKillDisable" .=) (systemInfoOomKillDisable x)
+        , maybe mempty ("OperatingSystem" .=) (systemInfoOperatingSystem x)
+        , maybe mempty ("PidsLimit" .=) (systemInfoPidsLimit x)
+        , maybe mempty ("Plugins" .=) (systemInfoPlugins x)
+        , maybe mempty ("ProductLicense" .=) (systemInfoProductLicense x)
+        , maybe mempty ("RegistryConfig" .=) (systemInfoRegistryConfig x)
+        , maybe mempty ("RuncCommit" .=) (systemInfoRuncCommit x)
+        , maybe mempty ("Runtimes" .=) (systemInfoRuntimes x)
+        , maybe mempty ("SecurityOptions" .=) (systemInfoSecurityOptions x)
+        , maybe mempty ("ServerVersion" .=) (systemInfoServerVersion x)
+        , maybe mempty ("SwapLimit" .=) (systemInfoSwapLimit x)
+        , maybe mempty ("Swarm" .=) (systemInfoSwarm x)
+        , maybe mempty ("SystemTime" .=) (systemInfoSystemTime x)
+        , maybe mempty ("Warnings" .=) (systemInfoWarnings x)
+        ]
 
 -- | The driver to use for managing cgroups.
 data SystemInfoCgroupDriver
@@ -10497,6 +13981,16 @@ data SystemInfoCgroupDriver
 
 instance Eq SystemInfoCgroupDriver where
   a == b = systemInfoCgroupDriverToText a == systemInfoCgroupDriverToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord SystemInfoCgroupDriver where
+  compare = comparing systemInfoCgroupDriverToText
+
+instance NFData SystemInfoCgroupDriver where
+  rnf = rnf . systemInfoCgroupDriverToText
+
+instance Hashable SystemInfoCgroupDriver where
+  hashWithSalt salt = hashWithSalt salt . systemInfoCgroupDriverToText
 
 -- | The value as the API writes it.
 systemInfoCgroupDriverToText :: SystemInfoCgroupDriver -> Text
@@ -10519,6 +14013,7 @@ instance FromJSON SystemInfoCgroupDriver where
 
 instance ToJSON SystemInfoCgroupDriver where
   toJSON = String . systemInfoCgroupDriverToText
+  toEncoding = toEncoding . systemInfoCgroupDriverToText
 
 -- | The version of the cgroup.
 data SystemInfoCgroupVersion
@@ -10533,6 +14028,16 @@ data SystemInfoCgroupVersion
 
 instance Eq SystemInfoCgroupVersion where
   a == b = systemInfoCgroupVersionToText a == systemInfoCgroupVersionToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord SystemInfoCgroupVersion where
+  compare = comparing systemInfoCgroupVersionToText
+
+instance NFData SystemInfoCgroupVersion where
+  rnf = rnf . systemInfoCgroupVersionToText
+
+instance Hashable SystemInfoCgroupVersion where
+  hashWithSalt salt = hashWithSalt salt . systemInfoCgroupVersionToText
 
 -- | The value as the API writes it.
 systemInfoCgroupVersionToText :: SystemInfoCgroupVersion -> Text
@@ -10553,6 +14058,7 @@ instance FromJSON SystemInfoCgroupVersion where
 
 instance ToJSON SystemInfoCgroupVersion where
   toJSON = String . systemInfoCgroupVersionToText
+  toEncoding = toEncoding . systemInfoCgroupVersionToText
 
 data SystemInfoDefaultAddressPoolsItem = SystemInfoDefaultAddressPoolsItem
   { -- | The network address in CIDR format
@@ -10560,7 +14066,12 @@ data SystemInfoDefaultAddressPoolsItem = SystemInfoDefaultAddressPoolsItem
   , -- | The network pool size
     systemInfoDefaultAddressPoolsItemSize :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemInfoDefaultAddressPoolsItem where
+  rnf x =
+    rnf (systemInfoDefaultAddressPoolsItemBase x)
+    `seq` rnf (systemInfoDefaultAddressPoolsItemSize x)
 
 -- | A 'SystemInfoDefaultAddressPoolsItem' with every field 'Nothing'.
 mkSystemInfoDefaultAddressPoolsItem :: SystemInfoDefaultAddressPoolsItem
@@ -10582,6 +14093,12 @@ instance ToJSON SystemInfoDefaultAddressPoolsItem where
       catMaybes
         [ ("Base" .=) <$> systemInfoDefaultAddressPoolsItemBase x
         , ("Size" .=) <$> systemInfoDefaultAddressPoolsItemSize x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Base" .=) (systemInfoDefaultAddressPoolsItemBase x)
+        , maybe mempty ("Size" .=) (systemInfoDefaultAddressPoolsItemSize x)
         ]
 
 -- | Represents the isolation technology to use as a default for containers.
@@ -10606,6 +14123,16 @@ data SystemInfoIsolation
 instance Eq SystemInfoIsolation where
   a == b = systemInfoIsolationToText a == systemInfoIsolationToText b
 
+-- | By the values' text, as '==' compares them.
+instance Ord SystemInfoIsolation where
+  compare = comparing systemInfoIsolationToText
+
+instance NFData SystemInfoIsolation where
+  rnf = rnf . systemInfoIsolationToText
+
+instance Hashable SystemInfoIsolation where
+  hashWithSalt salt = hashWithSalt salt . systemInfoIsolationToText
+
 -- | The value as the API writes it.
 systemInfoIsolationToText :: SystemInfoIsolation -> Text
 systemInfoIsolationToText x = case x of
@@ -10629,6 +14156,7 @@ instance FromJSON SystemInfoIsolation where
 
 instance ToJSON SystemInfoIsolation where
   toJSON = String . systemInfoIsolationToText
+  toEncoding = toEncoding . systemInfoIsolationToText
 
 -- | Response of Engine API: GET \"\/version\"
 data SystemVersion = SystemVersion
@@ -10663,7 +14191,22 @@ data SystemVersion = SystemVersion
   , -- | The version of the daemon
     systemVersionVersion :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemVersion where
+  rnf x =
+    rnf (systemVersionApiVersion x)
+    `seq` rnf (systemVersionArch x)
+    `seq` rnf (systemVersionBuildTime x)
+    `seq` rnf (systemVersionComponents x)
+    `seq` rnf (systemVersionExperimental x)
+    `seq` rnf (systemVersionGitCommit x)
+    `seq` rnf (systemVersionGoVersion x)
+    `seq` rnf (systemVersionKernelVersion x)
+    `seq` rnf (systemVersionMinAPIVersion x)
+    `seq` rnf (systemVersionOs x)
+    `seq` rnf (systemVersionPlatform x)
+    `seq` rnf (systemVersionVersion x)
 
 -- | A 'SystemVersion' with every field 'Nothing'.
 mkSystemVersion :: SystemVersion
@@ -10716,6 +14259,22 @@ instance ToJSON SystemVersion where
         , ("Platform" .=) <$> systemVersionPlatform x
         , ("Version" .=) <$> systemVersionVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ApiVersion" .=) (systemVersionApiVersion x)
+        , maybe mempty ("Arch" .=) (systemVersionArch x)
+        , maybe mempty ("BuildTime" .=) (systemVersionBuildTime x)
+        , maybe mempty ("Components" .=) (systemVersionComponents x)
+        , maybe mempty ("Experimental" .=) (systemVersionExperimental x)
+        , maybe mempty ("GitCommit" .=) (systemVersionGitCommit x)
+        , maybe mempty ("GoVersion" .=) (systemVersionGoVersion x)
+        , maybe mempty ("KernelVersion" .=) (systemVersionKernelVersion x)
+        , maybe mempty ("MinAPIVersion" .=) (systemVersionMinAPIVersion x)
+        , maybe mempty ("Os" .=) (systemVersionOs x)
+        , maybe mempty ("Platform" .=) (systemVersionPlatform x)
+        , maybe mempty ("Version" .=) (systemVersionVersion x)
+        ]
 
 data SystemVersionComponentsItem = SystemVersionComponentsItem
   { -- | Key\/value pairs of strings with additional information about the
@@ -10730,7 +14289,13 @@ data SystemVersionComponentsItem = SystemVersionComponentsItem
   , -- | Version of the component
     systemVersionComponentsItemVersion :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemVersionComponentsItem where
+  rnf x =
+    rnf (systemVersionComponentsItemDetails x)
+    `seq` rnf (systemVersionComponentsItemName x)
+    `seq` rnf (systemVersionComponentsItemVersion x)
 
 -- | A 'SystemVersionComponentsItem' with the required fields given and the others 'Nothing'.
 mkSystemVersionComponentsItem :: Text -> Text -> SystemVersionComponentsItem
@@ -10756,11 +14321,22 @@ instance ToJSON SystemVersionComponentsItem where
         , Just ("Name" .= systemVersionComponentsItemName x)
         , Just ("Version" .= systemVersionComponentsItemVersion x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Details" .=) (systemVersionComponentsItemDetails x)
+        , "Name" .= systemVersionComponentsItemName x
+        , "Version" .= systemVersionComponentsItemVersion x
+        ]
 
 data SystemVersionPlatform = SystemVersionPlatform
   { systemVersionPlatformName :: Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData SystemVersionPlatform where
+  rnf x =
+    rnf (systemVersionPlatformName x)
 
 -- | A 'SystemVersionPlatform' with the required fields given and the others 'Nothing'.
 mkSystemVersionPlatform :: Text -> SystemVersionPlatform
@@ -10780,6 +14356,11 @@ instance ToJSON SystemVersionPlatform where
       catMaybes
         [ Just ("Name" .= systemVersionPlatformName x)
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "Name" .= systemVersionPlatformName x
+        ]
 
 -- | Information about the issuer of leaf TLS certificates and the trusted root
 -- CA certificate.
@@ -10792,7 +14373,13 @@ data TLSInfo = TLSInfo
     -- certificates.
     tlsInfoTrustRoot :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TLSInfo where
+  rnf x =
+    rnf (tlsInfoCertIssuerPublicKey x)
+    `seq` rnf (tlsInfoCertIssuerSubject x)
+    `seq` rnf (tlsInfoTrustRoot x)
 
 -- | A 'TLSInfo' with every field 'Nothing'.
 mkTLSInfo :: TLSInfo
@@ -10817,6 +14404,13 @@ instance ToJSON TLSInfo where
         [ ("CertIssuerPublicKey" .=) <$> tlsInfoCertIssuerPublicKey x
         , ("CertIssuerSubject" .=) <$> tlsInfoCertIssuerSubject x
         , ("TrustRoot" .=) <$> tlsInfoTrustRoot x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("CertIssuerPublicKey" .=) (tlsInfoCertIssuerPublicKey x)
+        , maybe mempty ("CertIssuerSubject" .=) (tlsInfoCertIssuerSubject x)
+        , maybe mempty ("TrustRoot" .=) (tlsInfoTrustRoot x)
         ]
 
 data Task = Task
@@ -10846,7 +14440,25 @@ data Task = Task
   , taskUpdatedAt :: Maybe Text
   , taskVersion :: Maybe ObjectVersion
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Task where
+  rnf x =
+    rnf (taskAssignedGenericResources x)
+    `seq` rnf (taskCreatedAt x)
+    `seq` rnf (taskDesiredState x)
+    `seq` rnf (taskID x)
+    `seq` rnf (taskJobIteration x)
+    `seq` rnf (taskLabels x)
+    `seq` rnf (taskName x)
+    `seq` rnf (taskNetworksAttachments x)
+    `seq` rnf (taskNodeID x)
+    `seq` rnf (taskServiceID x)
+    `seq` rnf (taskSlot x)
+    `seq` rnf (taskSpec x)
+    `seq` rnf (taskStatus x)
+    `seq` rnf (taskUpdatedAt x)
+    `seq` rnf (taskVersion x)
 
 -- | A 'Task' with every field 'Nothing'.
 mkTask :: Task
@@ -10908,6 +14520,25 @@ instance ToJSON Task where
         , ("UpdatedAt" .=) <$> taskUpdatedAt x
         , ("Version" .=) <$> taskVersion x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AssignedGenericResources" .=) (taskAssignedGenericResources x)
+        , maybe mempty ("CreatedAt" .=) (taskCreatedAt x)
+        , maybe mempty ("DesiredState" .=) (taskDesiredState x)
+        , maybe mempty ("ID" .=) (taskID x)
+        , maybe mempty ("JobIteration" .=) (taskJobIteration x)
+        , maybe mempty ("Labels" .=) (taskLabels x)
+        , maybe mempty ("Name" .=) (taskName x)
+        , maybe mempty ("NetworksAttachments" .=) (taskNetworksAttachments x)
+        , maybe mempty ("NodeID" .=) (taskNodeID x)
+        , maybe mempty ("ServiceID" .=) (taskServiceID x)
+        , maybe mempty ("Slot" .=) (taskSlot x)
+        , maybe mempty ("Spec" .=) (taskSpec x)
+        , maybe mempty ("Status" .=) (taskStatus x)
+        , maybe mempty ("UpdatedAt" .=) (taskUpdatedAt x)
+        , maybe mempty ("Version" .=) (taskVersion x)
+        ]
 
 -- | A swarm task\'s id.
 newtype TaskId = TaskId Text
@@ -10925,6 +14556,13 @@ instance FromJSON TaskId where
 
 instance ToJSON TaskId where
   toJSON = String . taskIdToText
+  toEncoding = toEncoding . taskIdToText
+
+instance NFData TaskId where
+  rnf (TaskId t) = rnf t
+
+instance Hashable TaskId where
+  hashWithSalt salt (TaskId t) = hashWithSalt salt t
 
 -- | User modifiable task configuration.
 data TaskSpec = TaskSpec
@@ -10975,7 +14613,20 @@ data TaskSpec = TaskSpec
   , -- | Runtime is the type of runtime specified for the task executor.
     taskSpecRuntime :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpec where
+  rnf x =
+    rnf (taskSpecContainerSpec x)
+    `seq` rnf (taskSpecForceUpdate x)
+    `seq` rnf (taskSpecLogDriver x)
+    `seq` rnf (taskSpecNetworkAttachmentSpec x)
+    `seq` rnf (taskSpecNetworks x)
+    `seq` rnf (taskSpecPlacement x)
+    `seq` rnf (taskSpecPluginSpec x)
+    `seq` rnf (taskSpecResources x)
+    `seq` rnf (taskSpecRestartPolicy x)
+    `seq` rnf (taskSpecRuntime x)
 
 -- | A 'TaskSpec' with every field 'Nothing'.
 mkTaskSpec :: TaskSpec
@@ -11021,6 +14672,20 @@ instance ToJSON TaskSpec where
         , ("Resources" .=) <$> taskSpecResources x
         , ("RestartPolicy" .=) <$> taskSpecRestartPolicy x
         , ("Runtime" .=) <$> taskSpecRuntime x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ContainerSpec" .=) (taskSpecContainerSpec x)
+        , maybe mempty ("ForceUpdate" .=) (taskSpecForceUpdate x)
+        , maybe mempty ("LogDriver" .=) (taskSpecLogDriver x)
+        , maybe mempty ("NetworkAttachmentSpec" .=) (taskSpecNetworkAttachmentSpec x)
+        , maybe mempty ("Networks" .=) (taskSpecNetworks x)
+        , maybe mempty ("Placement" .=) (taskSpecPlacement x)
+        , maybe mempty ("PluginSpec" .=) (taskSpecPluginSpec x)
+        , maybe mempty ("Resources" .=) (taskSpecResources x)
+        , maybe mempty ("RestartPolicy" .=) (taskSpecRestartPolicy x)
+        , maybe mempty ("Runtime" .=) (taskSpecRuntime x)
         ]
 
 -- | Container spec for the service.
@@ -11108,7 +14773,37 @@ data TaskSpecContainerSpec = TaskSpecContainerSpec
   , -- | The user inside the container.
     taskSpecContainerSpecUser :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpec where
+  rnf x =
+    rnf (taskSpecContainerSpecArgs x)
+    `seq` rnf (taskSpecContainerSpecCapabilityAdd x)
+    `seq` rnf (taskSpecContainerSpecCapabilityDrop x)
+    `seq` rnf (taskSpecContainerSpecCommand x)
+    `seq` rnf (taskSpecContainerSpecConfigs x)
+    `seq` rnf (taskSpecContainerSpecDNSConfig x)
+    `seq` rnf (taskSpecContainerSpecDir x)
+    `seq` rnf (taskSpecContainerSpecEnv x)
+    `seq` rnf (taskSpecContainerSpecGroups x)
+    `seq` rnf (taskSpecContainerSpecHealthcheck x)
+    `seq` rnf (taskSpecContainerSpecHostname x)
+    `seq` rnf (taskSpecContainerSpecHosts x)
+    `seq` rnf (taskSpecContainerSpecImage x)
+    `seq` rnf (taskSpecContainerSpecInit x)
+    `seq` rnf (taskSpecContainerSpecIsolation x)
+    `seq` rnf (taskSpecContainerSpecLabels x)
+    `seq` rnf (taskSpecContainerSpecMounts x)
+    `seq` rnf (taskSpecContainerSpecOpenStdin x)
+    `seq` rnf (taskSpecContainerSpecPrivileges x)
+    `seq` rnf (taskSpecContainerSpecReadOnly x)
+    `seq` rnf (taskSpecContainerSpecSecrets x)
+    `seq` rnf (taskSpecContainerSpecStopGracePeriod x)
+    `seq` rnf (taskSpecContainerSpecStopSignal x)
+    `seq` rnf (taskSpecContainerSpecSysctls x)
+    `seq` rnf (taskSpecContainerSpecTTY x)
+    `seq` rnf (taskSpecContainerSpecUlimits x)
+    `seq` rnf (taskSpecContainerSpecUser x)
 
 -- | A 'TaskSpecContainerSpec' with every field 'Nothing'.
 mkTaskSpecContainerSpec :: TaskSpecContainerSpec
@@ -11206,6 +14901,37 @@ instance ToJSON TaskSpecContainerSpec where
         , ("Ulimits" .=) <$> taskSpecContainerSpecUlimits x
         , ("User" .=) <$> taskSpecContainerSpecUser x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Args" .=) (taskSpecContainerSpecArgs x)
+        , maybe mempty ("CapabilityAdd" .=) (taskSpecContainerSpecCapabilityAdd x)
+        , maybe mempty ("CapabilityDrop" .=) (taskSpecContainerSpecCapabilityDrop x)
+        , maybe mempty ("Command" .=) (taskSpecContainerSpecCommand x)
+        , maybe mempty ("Configs" .=) (taskSpecContainerSpecConfigs x)
+        , maybe mempty ("DNSConfig" .=) (taskSpecContainerSpecDNSConfig x)
+        , maybe mempty ("Dir" .=) (taskSpecContainerSpecDir x)
+        , maybe mempty ("Env" .=) (taskSpecContainerSpecEnv x)
+        , maybe mempty ("Groups" .=) (taskSpecContainerSpecGroups x)
+        , maybe mempty ("Healthcheck" .=) (taskSpecContainerSpecHealthcheck x)
+        , maybe mempty ("Hostname" .=) (taskSpecContainerSpecHostname x)
+        , maybe mempty ("Hosts" .=) (taskSpecContainerSpecHosts x)
+        , maybe mempty ("Image" .=) (taskSpecContainerSpecImage x)
+        , maybe mempty ("Init" .=) (taskSpecContainerSpecInit x)
+        , maybe mempty ("Isolation" .=) (taskSpecContainerSpecIsolation x)
+        , maybe mempty ("Labels" .=) (taskSpecContainerSpecLabels x)
+        , maybe mempty ("Mounts" .=) (taskSpecContainerSpecMounts x)
+        , maybe mempty ("OpenStdin" .=) (taskSpecContainerSpecOpenStdin x)
+        , maybe mempty ("Privileges" .=) (taskSpecContainerSpecPrivileges x)
+        , maybe mempty ("ReadOnly" .=) (taskSpecContainerSpecReadOnly x)
+        , maybe mempty ("Secrets" .=) (taskSpecContainerSpecSecrets x)
+        , maybe mempty ("StopGracePeriod" .=) (taskSpecContainerSpecStopGracePeriod x)
+        , maybe mempty ("StopSignal" .=) (taskSpecContainerSpecStopSignal x)
+        , maybe mempty ("Sysctls" .=) (taskSpecContainerSpecSysctls x)
+        , maybe mempty ("TTY" .=) (taskSpecContainerSpecTTY x)
+        , maybe mempty ("Ulimits" .=) (taskSpecContainerSpecUlimits x)
+        , maybe mempty ("User" .=) (taskSpecContainerSpecUser x)
+        ]
 
 data TaskSpecContainerSpecConfigsItem = TaskSpecContainerSpecConfigsItem
   { -- | ConfigID represents the ID of the specific config that we\'re
@@ -11230,7 +14956,14 @@ data TaskSpecContainerSpecConfigsItem = TaskSpecContainerSpecConfigsItem
     -- > exclusive
     taskSpecContainerSpecConfigsItemRuntime :: Maybe Value
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecConfigsItem where
+  rnf x =
+    rnf (taskSpecContainerSpecConfigsItemConfigID x)
+    `seq` rnf (taskSpecContainerSpecConfigsItemConfigName x)
+    `seq` rnf (taskSpecContainerSpecConfigsItemFile x)
+    `seq` rnf (taskSpecContainerSpecConfigsItemRuntime x)
 
 -- | A 'TaskSpecContainerSpecConfigsItem' with every field 'Nothing'.
 mkTaskSpecContainerSpecConfigsItem :: TaskSpecContainerSpecConfigsItem
@@ -11259,6 +14992,14 @@ instance ToJSON TaskSpecContainerSpecConfigsItem where
         , ("File" .=) <$> taskSpecContainerSpecConfigsItemFile x
         , ("Runtime" .=) <$> taskSpecContainerSpecConfigsItemRuntime x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ConfigID" .=) (taskSpecContainerSpecConfigsItemConfigID x)
+        , maybe mempty ("ConfigName" .=) (taskSpecContainerSpecConfigsItemConfigName x)
+        , maybe mempty ("File" .=) (taskSpecContainerSpecConfigsItemFile x)
+        , maybe mempty ("Runtime" .=) (taskSpecContainerSpecConfigsItemRuntime x)
+        ]
 
 -- | File represents a specific target that is backed by a file.
 --
@@ -11275,7 +15016,14 @@ data TaskSpecContainerSpecConfigsItemFile = TaskSpecContainerSpecConfigsItemFile
   , -- | UID represents the file UID.
     taskSpecContainerSpecConfigsItemFileUID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecConfigsItemFile where
+  rnf x =
+    rnf (taskSpecContainerSpecConfigsItemFileGID x)
+    `seq` rnf (taskSpecContainerSpecConfigsItemFileMode x)
+    `seq` rnf (taskSpecContainerSpecConfigsItemFileName x)
+    `seq` rnf (taskSpecContainerSpecConfigsItemFileUID x)
 
 -- | A 'TaskSpecContainerSpecConfigsItemFile' with every field 'Nothing'.
 mkTaskSpecContainerSpecConfigsItemFile :: TaskSpecContainerSpecConfigsItemFile
@@ -11304,6 +15052,14 @@ instance ToJSON TaskSpecContainerSpecConfigsItemFile where
         , ("Name" .=) <$> taskSpecContainerSpecConfigsItemFileName x
         , ("UID" .=) <$> taskSpecContainerSpecConfigsItemFileUID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("GID" .=) (taskSpecContainerSpecConfigsItemFileGID x)
+        , maybe mempty ("Mode" .=) (taskSpecContainerSpecConfigsItemFileMode x)
+        , maybe mempty ("Name" .=) (taskSpecContainerSpecConfigsItemFileName x)
+        , maybe mempty ("UID" .=) (taskSpecContainerSpecConfigsItemFileUID x)
+        ]
 
 -- | Specification for DNS related configurations in resolver configuration
 -- file (\`resolv.conf\`).
@@ -11316,7 +15072,13 @@ data TaskSpecContainerSpecDNSConfig = TaskSpecContainerSpecDNSConfig
   , -- | A search list for host-name lookup.
     taskSpecContainerSpecDNSConfigSearch :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecDNSConfig where
+  rnf x =
+    rnf (taskSpecContainerSpecDNSConfigNameservers x)
+    `seq` rnf (taskSpecContainerSpecDNSConfigOptions x)
+    `seq` rnf (taskSpecContainerSpecDNSConfigSearch x)
 
 -- | A 'TaskSpecContainerSpecDNSConfig' with every field 'Nothing'.
 mkTaskSpecContainerSpecDNSConfig :: TaskSpecContainerSpecDNSConfig
@@ -11342,6 +15104,13 @@ instance ToJSON TaskSpecContainerSpecDNSConfig where
         , ("Options" .=) <$> taskSpecContainerSpecDNSConfigOptions x
         , ("Search" .=) <$> taskSpecContainerSpecDNSConfigSearch x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Nameservers" .=) (taskSpecContainerSpecDNSConfigNameservers x)
+        , maybe mempty ("Options" .=) (taskSpecContainerSpecDNSConfigOptions x)
+        , maybe mempty ("Search" .=) (taskSpecContainerSpecDNSConfigSearch x)
+        ]
 
 -- | Isolation technology of the containers running the service.
 -- (Windows only)
@@ -11359,6 +15128,16 @@ data TaskSpecContainerSpecIsolation
 
 instance Eq TaskSpecContainerSpecIsolation where
   a == b = taskSpecContainerSpecIsolationToText a == taskSpecContainerSpecIsolationToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord TaskSpecContainerSpecIsolation where
+  compare = comparing taskSpecContainerSpecIsolationToText
+
+instance NFData TaskSpecContainerSpecIsolation where
+  rnf = rnf . taskSpecContainerSpecIsolationToText
+
+instance Hashable TaskSpecContainerSpecIsolation where
+  hashWithSalt salt = hashWithSalt salt . taskSpecContainerSpecIsolationToText
 
 -- | The value as the API writes it.
 taskSpecContainerSpecIsolationToText :: TaskSpecContainerSpecIsolation -> Text
@@ -11383,6 +15162,7 @@ instance FromJSON TaskSpecContainerSpecIsolation where
 
 instance ToJSON TaskSpecContainerSpecIsolation where
   toJSON = String . taskSpecContainerSpecIsolationToText
+  toEncoding = toEncoding . taskSpecContainerSpecIsolationToText
 
 -- | Security options for the container
 data TaskSpecContainerSpecPrivileges = TaskSpecContainerSpecPrivileges
@@ -11397,7 +15177,15 @@ data TaskSpecContainerSpecPrivileges = TaskSpecContainerSpecPrivileges
   , -- | Options for configuring seccomp on the container
     taskSpecContainerSpecPrivilegesSeccomp :: Maybe TaskSpecContainerSpecPrivilegesSeccomp
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecPrivileges where
+  rnf x =
+    rnf (taskSpecContainerSpecPrivilegesAppArmor x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesCredentialSpec x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesNoNewPrivileges x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContext x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesSeccomp x)
 
 -- | A 'TaskSpecContainerSpecPrivileges' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivileges :: TaskSpecContainerSpecPrivileges
@@ -11429,12 +15217,25 @@ instance ToJSON TaskSpecContainerSpecPrivileges where
         , ("SELinuxContext" .=) <$> taskSpecContainerSpecPrivilegesSELinuxContext x
         , ("Seccomp" .=) <$> taskSpecContainerSpecPrivilegesSeccomp x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("AppArmor" .=) (taskSpecContainerSpecPrivilegesAppArmor x)
+        , maybe mempty ("CredentialSpec" .=) (taskSpecContainerSpecPrivilegesCredentialSpec x)
+        , maybe mempty ("NoNewPrivileges" .=) (taskSpecContainerSpecPrivilegesNoNewPrivileges x)
+        , maybe mempty ("SELinuxContext" .=) (taskSpecContainerSpecPrivilegesSELinuxContext x)
+        , maybe mempty ("Seccomp" .=) (taskSpecContainerSpecPrivilegesSeccomp x)
+        ]
 
 -- | Options for configuring AppArmor on the container
 data TaskSpecContainerSpecPrivilegesAppArmor = TaskSpecContainerSpecPrivilegesAppArmor
   { taskSpecContainerSpecPrivilegesAppArmorMode :: Maybe TaskSpecContainerSpecPrivilegesAppArmorMode
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecPrivilegesAppArmor where
+  rnf x =
+    rnf (taskSpecContainerSpecPrivilegesAppArmorMode x)
 
 -- | A 'TaskSpecContainerSpecPrivilegesAppArmor' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesAppArmor :: TaskSpecContainerSpecPrivilegesAppArmor
@@ -11454,6 +15255,11 @@ instance ToJSON TaskSpecContainerSpecPrivilegesAppArmor where
       catMaybes
         [ ("Mode" .=) <$> taskSpecContainerSpecPrivilegesAppArmorMode x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Mode" .=) (taskSpecContainerSpecPrivilegesAppArmorMode x)
+        ]
 
 data TaskSpecContainerSpecPrivilegesAppArmorMode
   = TaskSpecContainerSpecPrivilegesAppArmorModeDefault
@@ -11467,6 +15273,16 @@ data TaskSpecContainerSpecPrivilegesAppArmorMode
 
 instance Eq TaskSpecContainerSpecPrivilegesAppArmorMode where
   a == b = taskSpecContainerSpecPrivilegesAppArmorModeToText a == taskSpecContainerSpecPrivilegesAppArmorModeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord TaskSpecContainerSpecPrivilegesAppArmorMode where
+  compare = comparing taskSpecContainerSpecPrivilegesAppArmorModeToText
+
+instance NFData TaskSpecContainerSpecPrivilegesAppArmorMode where
+  rnf = rnf . taskSpecContainerSpecPrivilegesAppArmorModeToText
+
+instance Hashable TaskSpecContainerSpecPrivilegesAppArmorMode where
+  hashWithSalt salt = hashWithSalt salt . taskSpecContainerSpecPrivilegesAppArmorModeToText
 
 -- | The value as the API writes it.
 taskSpecContainerSpecPrivilegesAppArmorModeToText :: TaskSpecContainerSpecPrivilegesAppArmorMode -> Text
@@ -11487,6 +15303,7 @@ instance FromJSON TaskSpecContainerSpecPrivilegesAppArmorMode where
 
 instance ToJSON TaskSpecContainerSpecPrivilegesAppArmorMode where
   toJSON = String . taskSpecContainerSpecPrivilegesAppArmorModeToText
+  toEncoding = toEncoding . taskSpecContainerSpecPrivilegesAppArmorModeToText
 
 -- | CredentialSpec for managed service account (Windows only)
 data TaskSpecContainerSpecPrivilegesCredentialSpec = TaskSpecContainerSpecPrivilegesCredentialSpec
@@ -11525,7 +15342,13 @@ data TaskSpecContainerSpecPrivilegesCredentialSpec = TaskSpecContainerSpecPrivil
     -- > and \`CredentialSpec.Config\` are mutually exclusive.
     taskSpecContainerSpecPrivilegesCredentialSpecRegistry :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecPrivilegesCredentialSpec where
+  rnf x =
+    rnf (taskSpecContainerSpecPrivilegesCredentialSpecConfig x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesCredentialSpecFile x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesCredentialSpecRegistry x)
 
 -- | A 'TaskSpecContainerSpecPrivilegesCredentialSpec' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesCredentialSpec :: TaskSpecContainerSpecPrivilegesCredentialSpec
@@ -11551,6 +15374,13 @@ instance ToJSON TaskSpecContainerSpecPrivilegesCredentialSpec where
         , ("File" .=) <$> taskSpecContainerSpecPrivilegesCredentialSpecFile x
         , ("Registry" .=) <$> taskSpecContainerSpecPrivilegesCredentialSpecRegistry x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Config" .=) (taskSpecContainerSpecPrivilegesCredentialSpecConfig x)
+        , maybe mempty ("File" .=) (taskSpecContainerSpecPrivilegesCredentialSpecFile x)
+        , maybe mempty ("Registry" .=) (taskSpecContainerSpecPrivilegesCredentialSpecRegistry x)
+        ]
 
 -- | SELinux labels of the container
 data TaskSpecContainerSpecPrivilegesSELinuxContext = TaskSpecContainerSpecPrivilegesSELinuxContext
@@ -11565,7 +15395,15 @@ data TaskSpecContainerSpecPrivilegesSELinuxContext = TaskSpecContainerSpecPrivil
   , -- | SELinux user label
     taskSpecContainerSpecPrivilegesSELinuxContextUser :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecPrivilegesSELinuxContext where
+  rnf x =
+    rnf (taskSpecContainerSpecPrivilegesSELinuxContextDisable x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContextLevel x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContextRole x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContextType x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesSELinuxContextUser x)
 
 -- | A 'TaskSpecContainerSpecPrivilegesSELinuxContext' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesSELinuxContext :: TaskSpecContainerSpecPrivilegesSELinuxContext
@@ -11597,6 +15435,15 @@ instance ToJSON TaskSpecContainerSpecPrivilegesSELinuxContext where
         , ("Type" .=) <$> taskSpecContainerSpecPrivilegesSELinuxContextType x
         , ("User" .=) <$> taskSpecContainerSpecPrivilegesSELinuxContextUser x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Disable" .=) (taskSpecContainerSpecPrivilegesSELinuxContextDisable x)
+        , maybe mempty ("Level" .=) (taskSpecContainerSpecPrivilegesSELinuxContextLevel x)
+        , maybe mempty ("Role" .=) (taskSpecContainerSpecPrivilegesSELinuxContextRole x)
+        , maybe mempty ("Type" .=) (taskSpecContainerSpecPrivilegesSELinuxContextType x)
+        , maybe mempty ("User" .=) (taskSpecContainerSpecPrivilegesSELinuxContextUser x)
+        ]
 
 -- | Options for configuring seccomp on the container
 data TaskSpecContainerSpecPrivilegesSeccomp = TaskSpecContainerSpecPrivilegesSeccomp
@@ -11604,7 +15451,12 @@ data TaskSpecContainerSpecPrivilegesSeccomp = TaskSpecContainerSpecPrivilegesSec
   , -- | The custom seccomp profile as a json object
     taskSpecContainerSpecPrivilegesSeccompProfile :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecPrivilegesSeccomp where
+  rnf x =
+    rnf (taskSpecContainerSpecPrivilegesSeccompMode x)
+    `seq` rnf (taskSpecContainerSpecPrivilegesSeccompProfile x)
 
 -- | A 'TaskSpecContainerSpecPrivilegesSeccomp' with every field 'Nothing'.
 mkTaskSpecContainerSpecPrivilegesSeccomp :: TaskSpecContainerSpecPrivilegesSeccomp
@@ -11627,6 +15479,12 @@ instance ToJSON TaskSpecContainerSpecPrivilegesSeccomp where
         [ ("Mode" .=) <$> taskSpecContainerSpecPrivilegesSeccompMode x
         , ("Profile" .=) <$> taskSpecContainerSpecPrivilegesSeccompProfile x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Mode" .=) (taskSpecContainerSpecPrivilegesSeccompMode x)
+        , maybe mempty ("Profile" .=) (taskSpecContainerSpecPrivilegesSeccompProfile x)
+        ]
 
 data TaskSpecContainerSpecPrivilegesSeccompMode
   = TaskSpecContainerSpecPrivilegesSeccompModeDefault
@@ -11641,6 +15499,16 @@ data TaskSpecContainerSpecPrivilegesSeccompMode
 
 instance Eq TaskSpecContainerSpecPrivilegesSeccompMode where
   a == b = taskSpecContainerSpecPrivilegesSeccompModeToText a == taskSpecContainerSpecPrivilegesSeccompModeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord TaskSpecContainerSpecPrivilegesSeccompMode where
+  compare = comparing taskSpecContainerSpecPrivilegesSeccompModeToText
+
+instance NFData TaskSpecContainerSpecPrivilegesSeccompMode where
+  rnf = rnf . taskSpecContainerSpecPrivilegesSeccompModeToText
+
+instance Hashable TaskSpecContainerSpecPrivilegesSeccompMode where
+  hashWithSalt salt = hashWithSalt salt . taskSpecContainerSpecPrivilegesSeccompModeToText
 
 -- | The value as the API writes it.
 taskSpecContainerSpecPrivilegesSeccompModeToText :: TaskSpecContainerSpecPrivilegesSeccompMode -> Text
@@ -11663,6 +15531,7 @@ instance FromJSON TaskSpecContainerSpecPrivilegesSeccompMode where
 
 instance ToJSON TaskSpecContainerSpecPrivilegesSeccompMode where
   toJSON = String . taskSpecContainerSpecPrivilegesSeccompModeToText
+  toEncoding = toEncoding . taskSpecContainerSpecPrivilegesSeccompModeToText
 
 data TaskSpecContainerSpecSecretsItem = TaskSpecContainerSpecSecretsItem
   { -- | File represents a specific target that is backed by a file.
@@ -11675,7 +15544,13 @@ data TaskSpecContainerSpecSecretsItem = TaskSpecContainerSpecSecretsItem
     -- secret in the reference will be identified by its ID.
     taskSpecContainerSpecSecretsItemSecretName :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecSecretsItem where
+  rnf x =
+    rnf (taskSpecContainerSpecSecretsItemFile x)
+    `seq` rnf (taskSpecContainerSpecSecretsItemSecretID x)
+    `seq` rnf (taskSpecContainerSpecSecretsItemSecretName x)
 
 -- | A 'TaskSpecContainerSpecSecretsItem' with every field 'Nothing'.
 mkTaskSpecContainerSpecSecretsItem :: TaskSpecContainerSpecSecretsItem
@@ -11701,6 +15576,13 @@ instance ToJSON TaskSpecContainerSpecSecretsItem where
         , ("SecretID" .=) <$> taskSpecContainerSpecSecretsItemSecretID x
         , ("SecretName" .=) <$> taskSpecContainerSpecSecretsItemSecretName x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("File" .=) (taskSpecContainerSpecSecretsItemFile x)
+        , maybe mempty ("SecretID" .=) (taskSpecContainerSpecSecretsItemSecretID x)
+        , maybe mempty ("SecretName" .=) (taskSpecContainerSpecSecretsItemSecretName x)
+        ]
 
 -- | File represents a specific target that is backed by a file.
 data TaskSpecContainerSpecSecretsItemFile = TaskSpecContainerSpecSecretsItemFile
@@ -11713,7 +15595,14 @@ data TaskSpecContainerSpecSecretsItemFile = TaskSpecContainerSpecSecretsItemFile
   , -- | UID represents the file UID.
     taskSpecContainerSpecSecretsItemFileUID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecSecretsItemFile where
+  rnf x =
+    rnf (taskSpecContainerSpecSecretsItemFileGID x)
+    `seq` rnf (taskSpecContainerSpecSecretsItemFileMode x)
+    `seq` rnf (taskSpecContainerSpecSecretsItemFileName x)
+    `seq` rnf (taskSpecContainerSpecSecretsItemFileUID x)
 
 -- | A 'TaskSpecContainerSpecSecretsItemFile' with every field 'Nothing'.
 mkTaskSpecContainerSpecSecretsItemFile :: TaskSpecContainerSpecSecretsItemFile
@@ -11742,6 +15631,14 @@ instance ToJSON TaskSpecContainerSpecSecretsItemFile where
         , ("Name" .=) <$> taskSpecContainerSpecSecretsItemFileName x
         , ("UID" .=) <$> taskSpecContainerSpecSecretsItemFileUID x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("GID" .=) (taskSpecContainerSpecSecretsItemFileGID x)
+        , maybe mempty ("Mode" .=) (taskSpecContainerSpecSecretsItemFileMode x)
+        , maybe mempty ("Name" .=) (taskSpecContainerSpecSecretsItemFileName x)
+        , maybe mempty ("UID" .=) (taskSpecContainerSpecSecretsItemFileUID x)
+        ]
 
 data TaskSpecContainerSpecUlimitsItem = TaskSpecContainerSpecUlimitsItem
   { -- | Hard limit
@@ -11751,7 +15648,13 @@ data TaskSpecContainerSpecUlimitsItem = TaskSpecContainerSpecUlimitsItem
   , -- | Soft limit
     taskSpecContainerSpecUlimitsItemSoft :: Maybe Int
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecContainerSpecUlimitsItem where
+  rnf x =
+    rnf (taskSpecContainerSpecUlimitsItemHard x)
+    `seq` rnf (taskSpecContainerSpecUlimitsItemName x)
+    `seq` rnf (taskSpecContainerSpecUlimitsItemSoft x)
 
 -- | A 'TaskSpecContainerSpecUlimitsItem' with every field 'Nothing'.
 mkTaskSpecContainerSpecUlimitsItem :: TaskSpecContainerSpecUlimitsItem
@@ -11777,6 +15680,13 @@ instance ToJSON TaskSpecContainerSpecUlimitsItem where
         , ("Name" .=) <$> taskSpecContainerSpecUlimitsItemName x
         , ("Soft" .=) <$> taskSpecContainerSpecUlimitsItemSoft x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Hard" .=) (taskSpecContainerSpecUlimitsItemHard x)
+        , maybe mempty ("Name" .=) (taskSpecContainerSpecUlimitsItemName x)
+        , maybe mempty ("Soft" .=) (taskSpecContainerSpecUlimitsItemSoft x)
+        ]
 
 -- | Specifies the log driver to use for tasks created from this spec. If
 -- not present, the default one for the swarm will be used, finally
@@ -11785,7 +15695,12 @@ data TaskSpecLogDriver = TaskSpecLogDriver
   { taskSpecLogDriverName :: Maybe Text
   , taskSpecLogDriverOptions :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecLogDriver where
+  rnf x =
+    rnf (taskSpecLogDriverName x)
+    `seq` rnf (taskSpecLogDriverOptions x)
 
 -- | A 'TaskSpecLogDriver' with every field 'Nothing'.
 mkTaskSpecLogDriver :: TaskSpecLogDriver
@@ -11808,6 +15723,12 @@ instance ToJSON TaskSpecLogDriver where
         [ ("Name" .=) <$> taskSpecLogDriverName x
         , ("Options" .=) <$> taskSpecLogDriverOptions x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Name" .=) (taskSpecLogDriverName x)
+        , maybe mempty ("Options" .=) (taskSpecLogDriverOptions x)
+        ]
 
 -- | Read-only spec type for non-swarm containers attached to swarm overlay
 -- networks.
@@ -11822,7 +15743,11 @@ data TaskSpecNetworkAttachmentSpec = TaskSpecNetworkAttachmentSpec
   { -- | ID of the container represented by this task
     taskSpecNetworkAttachmentSpecContainerID :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecNetworkAttachmentSpec where
+  rnf x =
+    rnf (taskSpecNetworkAttachmentSpecContainerID x)
 
 -- | A 'TaskSpecNetworkAttachmentSpec' with every field 'Nothing'.
 mkTaskSpecNetworkAttachmentSpec :: TaskSpecNetworkAttachmentSpec
@@ -11841,6 +15766,11 @@ instance ToJSON TaskSpecNetworkAttachmentSpec where
     object $
       catMaybes
         [ ("ContainerID" .=) <$> taskSpecNetworkAttachmentSpecContainerID x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ContainerID" .=) (taskSpecNetworkAttachmentSpecContainerID x)
         ]
 
 data TaskSpecPlacement = TaskSpecPlacement
@@ -11877,7 +15807,14 @@ data TaskSpecPlacement = TaskSpecPlacement
     -- lowest precedence.
     taskSpecPlacementPreferences :: Maybe [TaskSpecPlacementPreferencesItem]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecPlacement where
+  rnf x =
+    rnf (taskSpecPlacementConstraints x)
+    `seq` rnf (taskSpecPlacementMaxReplicas x)
+    `seq` rnf (taskSpecPlacementPlatforms x)
+    `seq` rnf (taskSpecPlacementPreferences x)
 
 -- | A 'TaskSpecPlacement' with every field 'Nothing'.
 mkTaskSpecPlacement :: TaskSpecPlacement
@@ -11906,11 +15843,23 @@ instance ToJSON TaskSpecPlacement where
         , ("Platforms" .=) <$> taskSpecPlacementPlatforms x
         , ("Preferences" .=) <$> taskSpecPlacementPreferences x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Constraints" .=) (taskSpecPlacementConstraints x)
+        , maybe mempty ("MaxReplicas" .=) (taskSpecPlacementMaxReplicas x)
+        , maybe mempty ("Platforms" .=) (taskSpecPlacementPlatforms x)
+        , maybe mempty ("Preferences" .=) (taskSpecPlacementPreferences x)
+        ]
 
 data TaskSpecPlacementPreferencesItem = TaskSpecPlacementPreferencesItem
   { taskSpecPlacementPreferencesItemSpread :: Maybe TaskSpecPlacementPreferencesItemSpread
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecPlacementPreferencesItem where
+  rnf x =
+    rnf (taskSpecPlacementPreferencesItemSpread x)
 
 -- | A 'TaskSpecPlacementPreferencesItem' with every field 'Nothing'.
 mkTaskSpecPlacementPreferencesItem :: TaskSpecPlacementPreferencesItem
@@ -11930,12 +15879,21 @@ instance ToJSON TaskSpecPlacementPreferencesItem where
       catMaybes
         [ ("Spread" .=) <$> taskSpecPlacementPreferencesItemSpread x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Spread" .=) (taskSpecPlacementPreferencesItemSpread x)
+        ]
 
 data TaskSpecPlacementPreferencesItemSpread = TaskSpecPlacementPreferencesItemSpread
   { -- | label descriptor, such as \`engine.labels.az\`.
     taskSpecPlacementPreferencesItemSpreadSpreadDescriptor :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecPlacementPreferencesItemSpread where
+  rnf x =
+    rnf (taskSpecPlacementPreferencesItemSpreadSpreadDescriptor x)
 
 -- | A 'TaskSpecPlacementPreferencesItemSpread' with every field 'Nothing'.
 mkTaskSpecPlacementPreferencesItemSpread :: TaskSpecPlacementPreferencesItemSpread
@@ -11955,6 +15913,11 @@ instance ToJSON TaskSpecPlacementPreferencesItemSpread where
       catMaybes
         [ ("SpreadDescriptor" .=) <$> taskSpecPlacementPreferencesItemSpreadSpreadDescriptor x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("SpreadDescriptor" .=) (taskSpecPlacementPreferencesItemSpreadSpreadDescriptor x)
+        ]
 
 -- | Plugin spec for the service.  *(Experimental release only.)*
 --
@@ -11973,7 +15936,14 @@ data TaskSpecPluginSpec = TaskSpecPluginSpec
   , -- | The plugin image reference to use.
     taskSpecPluginSpecRemote :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecPluginSpec where
+  rnf x =
+    rnf (taskSpecPluginSpecDisabled x)
+    `seq` rnf (taskSpecPluginSpecName x)
+    `seq` rnf (taskSpecPluginSpecPluginPrivilege x)
+    `seq` rnf (taskSpecPluginSpecRemote x)
 
 -- | A 'TaskSpecPluginSpec' with every field 'Nothing'.
 mkTaskSpecPluginSpec :: TaskSpecPluginSpec
@@ -12002,6 +15972,14 @@ instance ToJSON TaskSpecPluginSpec where
         , ("PluginPrivilege" .=) <$> taskSpecPluginSpecPluginPrivilege x
         , ("Remote" .=) <$> taskSpecPluginSpecRemote x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Disabled" .=) (taskSpecPluginSpecDisabled x)
+        , maybe mempty ("Name" .=) (taskSpecPluginSpecName x)
+        , maybe mempty ("PluginPrivilege" .=) (taskSpecPluginSpecPluginPrivilege x)
+        , maybe mempty ("Remote" .=) (taskSpecPluginSpecRemote x)
+        ]
 
 -- | Resource requirements which apply to each individual container created
 -- as part of the service.
@@ -12011,7 +15989,12 @@ data TaskSpecResources = TaskSpecResources
   , -- | Define resources reservation.
     taskSpecResourcesReservations :: Maybe ResourceObject
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecResources where
+  rnf x =
+    rnf (taskSpecResourcesLimits x)
+    `seq` rnf (taskSpecResourcesReservations x)
 
 -- | A 'TaskSpecResources' with every field 'Nothing'.
 mkTaskSpecResources :: TaskSpecResources
@@ -12034,6 +16017,12 @@ instance ToJSON TaskSpecResources where
         [ ("Limits" .=) <$> taskSpecResourcesLimits x
         , ("Reservations" .=) <$> taskSpecResourcesReservations x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Limits" .=) (taskSpecResourcesLimits x)
+        , maybe mempty ("Reservations" .=) (taskSpecResourcesReservations x)
+        ]
 
 -- | Specification for the restart policy which applies to containers
 -- created as part of this service.
@@ -12049,7 +16038,14 @@ data TaskSpecRestartPolicy = TaskSpecRestartPolicy
     -- (default value is 0, which is unbounded).
     taskSpecRestartPolicyWindow :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskSpecRestartPolicy where
+  rnf x =
+    rnf (taskSpecRestartPolicyCondition x)
+    `seq` rnf (taskSpecRestartPolicyDelay x)
+    `seq` rnf (taskSpecRestartPolicyMaxAttempts x)
+    `seq` rnf (taskSpecRestartPolicyWindow x)
 
 -- | A 'TaskSpecRestartPolicy' with every field 'Nothing'.
 mkTaskSpecRestartPolicy :: TaskSpecRestartPolicy
@@ -12078,6 +16074,14 @@ instance ToJSON TaskSpecRestartPolicy where
         , ("MaxAttempts" .=) <$> taskSpecRestartPolicyMaxAttempts x
         , ("Window" .=) <$> taskSpecRestartPolicyWindow x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Condition" .=) (taskSpecRestartPolicyCondition x)
+        , maybe mempty ("Delay" .=) (taskSpecRestartPolicyDelay x)
+        , maybe mempty ("MaxAttempts" .=) (taskSpecRestartPolicyMaxAttempts x)
+        , maybe mempty ("Window" .=) (taskSpecRestartPolicyWindow x)
+        ]
 
 -- | Condition for restart.
 data TaskSpecRestartPolicyCondition
@@ -12093,6 +16097,16 @@ data TaskSpecRestartPolicyCondition
 
 instance Eq TaskSpecRestartPolicyCondition where
   a == b = taskSpecRestartPolicyConditionToText a == taskSpecRestartPolicyConditionToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord TaskSpecRestartPolicyCondition where
+  compare = comparing taskSpecRestartPolicyConditionToText
+
+instance NFData TaskSpecRestartPolicyCondition where
+  rnf = rnf . taskSpecRestartPolicyConditionToText
+
+instance Hashable TaskSpecRestartPolicyCondition where
+  hashWithSalt salt = hashWithSalt salt . taskSpecRestartPolicyConditionToText
 
 -- | The value as the API writes it.
 taskSpecRestartPolicyConditionToText :: TaskSpecRestartPolicyCondition -> Text
@@ -12115,6 +16129,7 @@ instance FromJSON TaskSpecRestartPolicyCondition where
 
 instance ToJSON TaskSpecRestartPolicyCondition where
   toJSON = String . taskSpecRestartPolicyConditionToText
+  toEncoding = toEncoding . taskSpecRestartPolicyConditionToText
 
 data TaskState
   = TaskStateNew
@@ -12141,6 +16156,16 @@ data TaskState
 
 instance Eq TaskState where
   a == b = taskStateToText a == taskStateToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord TaskState where
+  compare = comparing taskStateToText
+
+instance NFData TaskState where
+  rnf = rnf . taskStateToText
+
+instance Hashable TaskState where
+  hashWithSalt salt = hashWithSalt salt . taskStateToText
 
 -- | The value as the API writes it.
 taskStateToText :: TaskState -> Text
@@ -12187,6 +16212,7 @@ instance FromJSON TaskState where
 
 instance ToJSON TaskState where
   toJSON = String . taskStateToText
+  toEncoding = toEncoding . taskStateToText
 
 -- | represents the status of a task.
 data TaskStatus = TaskStatus
@@ -12197,7 +16223,16 @@ data TaskStatus = TaskStatus
   , taskStatusState :: Maybe TaskState
   , taskStatusTimestamp :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData TaskStatus where
+  rnf x =
+    rnf (taskStatusContainerStatus x)
+    `seq` rnf (taskStatusErr x)
+    `seq` rnf (taskStatusMessage x)
+    `seq` rnf (taskStatusPortStatus x)
+    `seq` rnf (taskStatusState x)
+    `seq` rnf (taskStatusTimestamp x)
 
 -- | A 'TaskStatus' with every field 'Nothing'.
 mkTaskStatus :: TaskStatus
@@ -12232,6 +16267,16 @@ instance ToJSON TaskStatus where
         , ("State" .=) <$> taskStatusState x
         , ("Timestamp" .=) <$> taskStatusTimestamp x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ContainerStatus" .=) (taskStatusContainerStatus x)
+        , maybe mempty ("Err" .=) (taskStatusErr x)
+        , maybe mempty ("Message" .=) (taskStatusMessage x)
+        , maybe mempty ("PortStatus" .=) (taskStatusPortStatus x)
+        , maybe mempty ("State" .=) (taskStatusState x)
+        , maybe mempty ("Timestamp" .=) (taskStatusTimestamp x)
+        ]
 
 data ThrottleDevice = ThrottleDevice
   { -- | Device path
@@ -12239,7 +16284,12 @@ data ThrottleDevice = ThrottleDevice
   , -- | Rate
     throttleDeviceRate :: Maybe Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData ThrottleDevice where
+  rnf x =
+    rnf (throttleDevicePath x)
+    `seq` rnf (throttleDeviceRate x)
 
 -- | A 'ThrottleDevice' with every field 'Nothing'.
 mkThrottleDevice :: ThrottleDevice
@@ -12262,6 +16312,12 @@ instance ToJSON ThrottleDevice where
         [ ("Path" .=) <$> throttleDevicePath x
         , ("Rate" .=) <$> throttleDeviceRate x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Path" .=) (throttleDevicePath x)
+        , maybe mempty ("Rate" .=) (throttleDeviceRate x)
+        ]
 
 -- | A map of topological domains to topological segments. For in depth
 -- details, see documentation for the Topology object in the CSI
@@ -12269,7 +16325,11 @@ instance ToJSON ThrottleDevice where
 data Topology = Topology
   { topologySegments :: Maybe (Map Text Text)
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Topology where
+  rnf x =
+    rnf (topologySegments x)
 
 -- | A 'Topology' with every field 'Nothing'.
 mkTopology :: Topology
@@ -12289,12 +16349,21 @@ instance ToJSON Topology where
       catMaybes
         [ ("Segments" .=) <$> topologySegments x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Segments" .=) (topologySegments x)
+        ]
 
 data UnlockKeyResponse = UnlockKeyResponse
   { -- | The swarm\'s unlock key.
     unlockKeyResponseUnlockKey :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData UnlockKeyResponse where
+  rnf x =
+    rnf (unlockKeyResponseUnlockKey x)
 
 -- | A 'UnlockKeyResponse' with every field 'Nothing'.
 mkUnlockKeyResponse :: UnlockKeyResponse
@@ -12313,6 +16382,11 @@ instance ToJSON UnlockKeyResponse where
     object $
       catMaybes
         [ ("UnlockKey" .=) <$> unlockKeyResponseUnlockKey x
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("UnlockKey" .=) (unlockKeyResponseUnlockKey x)
         ]
 
 data Volume = Volume
@@ -12343,7 +16417,20 @@ data Volume = Volume
     -- \`GET \/system\/df\` endpoint, and omitted in other endpoints.
     volumeUsageData :: Maybe VolumeUsageData
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData Volume where
+  rnf x =
+    rnf (volumeClusterVolume x)
+    `seq` rnf (volumeCreatedAt x)
+    `seq` rnf (volumeDriver x)
+    `seq` rnf (volumeLabels x)
+    `seq` rnf (volumeMountpoint x)
+    `seq` rnf (volumeName x)
+    `seq` rnf (volumeOptions x)
+    `seq` rnf (volumeScope x)
+    `seq` rnf (volumeStatus x)
+    `seq` rnf (volumeUsageData x)
 
 -- | A 'Volume' with the required fields given and the others 'Nothing'.
 mkVolume :: Text -> Map Text Text -> Text -> VolumeName -> Map Text Text -> VolumeScope -> Volume
@@ -12390,6 +16477,20 @@ instance ToJSON Volume where
         , ("Status" .=) <$> volumeStatus x
         , ("UsageData" .=) <$> volumeUsageData x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ClusterVolume" .=) (volumeClusterVolume x)
+        , maybe mempty ("CreatedAt" .=) (volumeCreatedAt x)
+        , "Driver" .= volumeDriver x
+        , "Labels" .= volumeLabels x
+        , "Mountpoint" .= volumeMountpoint x
+        , "Name" .= volumeName x
+        , "Options" .= volumeOptions x
+        , "Scope" .= volumeScope x
+        , maybe mempty ("Status" .=) (volumeStatus x)
+        , maybe mempty ("UsageData" .=) (volumeUsageData x)
+        ]
 
 -- | Volume configuration
 data VolumeCreateOptions = VolumeCreateOptions
@@ -12404,7 +16505,15 @@ data VolumeCreateOptions = VolumeCreateOptions
   , -- | The new volume\'s name. If not specified, Docker generates a name.
     volumeCreateOptionsName :: Maybe Text
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeCreateOptions where
+  rnf x =
+    rnf (volumeCreateOptionsClusterVolumeSpec x)
+    `seq` rnf (volumeCreateOptionsDriver x)
+    `seq` rnf (volumeCreateOptionsDriverOpts x)
+    `seq` rnf (volumeCreateOptionsLabels x)
+    `seq` rnf (volumeCreateOptionsName x)
 
 -- | A 'VolumeCreateOptions' with every field 'Nothing'.
 mkVolumeCreateOptions :: VolumeCreateOptions
@@ -12436,6 +16545,15 @@ instance ToJSON VolumeCreateOptions where
         , ("Labels" .=) <$> volumeCreateOptionsLabels x
         , ("Name" .=) <$> volumeCreateOptionsName x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("ClusterVolumeSpec" .=) (volumeCreateOptionsClusterVolumeSpec x)
+        , maybe mempty ("Driver" .=) (volumeCreateOptionsDriver x)
+        , maybe mempty ("DriverOpts" .=) (volumeCreateOptionsDriverOpts x)
+        , maybe mempty ("Labels" .=) (volumeCreateOptionsLabels x)
+        , maybe mempty ("Name" .=) (volumeCreateOptionsName x)
+        ]
 
 -- | Volume list response
 data VolumeListResponse = VolumeListResponse
@@ -12444,7 +16562,12 @@ data VolumeListResponse = VolumeListResponse
   , -- | Warnings that occurred when fetching the list of volumes.
     volumeListResponseWarnings :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeListResponse where
+  rnf x =
+    rnf (volumeListResponseVolumes x)
+    `seq` rnf (volumeListResponseWarnings x)
 
 -- | A 'VolumeListResponse' with every field 'Nothing'.
 mkVolumeListResponse :: VolumeListResponse
@@ -12467,6 +16590,12 @@ instance ToJSON VolumeListResponse where
         [ ("Volumes" .=) <$> volumeListResponseVolumes x
         , ("Warnings" .=) <$> volumeListResponseWarnings x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Volumes" .=) (volumeListResponseVolumes x)
+        , maybe mempty ("Warnings" .=) (volumeListResponseWarnings x)
+        ]
 
 -- | A volume\'s name.
 newtype VolumeName = VolumeName Text
@@ -12484,6 +16613,13 @@ instance FromJSON VolumeName where
 
 instance ToJSON VolumeName where
   toJSON = String . volumeNameToText
+  toEncoding = toEncoding . volumeNameToText
+
+instance NFData VolumeName where
+  rnf (VolumeName t) = rnf t
+
+instance Hashable VolumeName where
+  hashWithSalt salt (VolumeName t) = hashWithSalt salt t
 
 data VolumePruneResponse = VolumePruneResponse
   { -- | Disk space reclaimed in bytes
@@ -12491,7 +16627,12 @@ data VolumePruneResponse = VolumePruneResponse
   , -- | Volumes that were deleted
     volumePruneResponseVolumesDeleted :: Maybe [Text]
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumePruneResponse where
+  rnf x =
+    rnf (volumePruneResponseSpaceReclaimed x)
+    `seq` rnf (volumePruneResponseVolumesDeleted x)
 
 -- | A 'VolumePruneResponse' with every field 'Nothing'.
 mkVolumePruneResponse :: VolumePruneResponse
@@ -12514,6 +16655,12 @@ instance ToJSON VolumePruneResponse where
         [ ("SpaceReclaimed" .=) <$> volumePruneResponseSpaceReclaimed x
         , ("VolumesDeleted" .=) <$> volumePruneResponseVolumesDeleted x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("SpaceReclaimed" .=) (volumePruneResponseSpaceReclaimed x)
+        , maybe mempty ("VolumesDeleted" .=) (volumePruneResponseVolumesDeleted x)
+        ]
 
 -- | The level at which the volume exists. Either \`global\` for cluster-wide,
 -- or \`local\` for machine level.
@@ -12529,6 +16676,16 @@ data VolumeScope
 
 instance Eq VolumeScope where
   a == b = volumeScopeToText a == volumeScopeToText b
+
+-- | By the values' text, as '==' compares them.
+instance Ord VolumeScope where
+  compare = comparing volumeScopeToText
+
+instance NFData VolumeScope where
+  rnf = rnf . volumeScopeToText
+
+instance Hashable VolumeScope where
+  hashWithSalt salt = hashWithSalt salt . volumeScopeToText
 
 -- | The value as the API writes it.
 volumeScopeToText :: VolumeScope -> Text
@@ -12549,12 +16706,17 @@ instance FromJSON VolumeScope where
 
 instance ToJSON VolumeScope where
   toJSON = String . volumeScopeToText
+  toEncoding = toEncoding . volumeScopeToText
 
 -- | Volume configuration
 data VolumeUpdateRequest = VolumeUpdateRequest
   { volumeUpdateRequestSpec :: Maybe ClusterVolumeSpec
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeUpdateRequest where
+  rnf x =
+    rnf (volumeUpdateRequestSpec x)
 
 -- | A 'VolumeUpdateRequest' with every field 'Nothing'.
 mkVolumeUpdateRequest :: VolumeUpdateRequest
@@ -12574,6 +16736,11 @@ instance ToJSON VolumeUpdateRequest where
       catMaybes
         [ ("Spec" .=) <$> volumeUpdateRequestSpec x
         ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ maybe mempty ("Spec" .=) (volumeUpdateRequestSpec x)
+        ]
 
 -- | Usage details about the volume. This information is used by the
 -- \`GET \/system\/df\` endpoint, and omitted in other endpoints.
@@ -12587,7 +16754,12 @@ data VolumeUsageData = VolumeUsageData
     -- is set to \`-1\` (\"not available\")
     volumeUsageDataSize :: Int64
   }
-  deriving (Eq, Show, Generic)
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData VolumeUsageData where
+  rnf x =
+    rnf (volumeUsageDataRefCount x)
+    `seq` rnf (volumeUsageDataSize x)
 
 -- | A 'VolumeUsageData' with the required fields given and the others 'Nothing'.
 mkVolumeUsageData :: Int64 -> Int64 -> VolumeUsageData
@@ -12609,5 +16781,11 @@ instance ToJSON VolumeUsageData where
       catMaybes
         [ Just ("RefCount" .= volumeUsageDataRefCount x)
         , Just ("Size" .= volumeUsageDataSize x)
+        ]
+  toEncoding x =
+    pairs $
+      mconcat
+        [ "RefCount" .= volumeUsageDataRefCount x
+        , "Size" .= volumeUsageDataSize x
         ]
 
