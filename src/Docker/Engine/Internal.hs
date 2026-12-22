@@ -10,6 +10,7 @@ module Docker.Engine.Internal
     QueryValue (..),
     queryParam,
     jsonQueryParam,
+    enumParam,
     headerParam,
     authHeaderParam,
     jsonBody,
@@ -100,6 +101,10 @@ instance QueryValue a => QueryValue [a] where
 -- | A query parameter, as the generated operations add one.
 queryParam :: QueryValue a => ByteString -> a -> [QueryItem]
 queryParam k v = [(k, Just x) | x <- queryValues v]
+
+-- | A query parameter whose value is an enum's, written as its text.
+enumParam :: (a -> Text) -> ByteString -> a -> [QueryItem]
+enumParam toText k = queryParam k . toText
 
 -- | A query parameter whose value is JSON, as the filters
 -- @{"label":["a=b"]}@ or a build's @buildargs@.

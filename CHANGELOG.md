@@ -51,6 +51,23 @@ First release as `docker-engine`, forked from `docker` 0.7.0.1.
   supported versions, license. How to develop it is in CONTRIBUTING.md;
   `make test` runs the tests that need no daemon, `make test-integration`
   all of them.
+- The generated API, from an overlay on the spec (`codegen/app/Overlay.hs`)
+  that fails generation if the spec drops one of its entries:
+  - Ids are newtypes by what they name (`ContainerId`, `ImageRef`,
+    `NetworkId`, `VolumeName`, `ExecId`, `NodeId`, `ServiceId`, `TaskId`,
+    `SecretId`, `ConfigId`, `PluginName`), in path parameters and in the
+    answers that carry them, with `IsString` and `...ToText`.
+  - Every operation takes a `...Params` record, empty if the API has no
+    parameters for it yet.
+  - JSON bodies are required, and so are the archives of `imageBuild`,
+    `imageLoad` and `pluginCreate`.
+  - Fields Docker 29 always sends are no longer `Maybe` (container, network,
+    exec and image ids, names, states and the like).
+  - `containerSummaryState` is a `ContainerStateStatus`, and
+    `containerWaitParamsCondition` a new `ContainerWaitCondition`.
+  - Terse or run-together query parameters have readable fields
+    (`imageBuildParamsTag`, `containerStopParamsTimeout`,
+    `containerDeleteParamsRemoveVolumes`, `imageBuildParamsBuildArgs`, ...).
 - No GHC warnings, in the library, its tests or the generator, and CI builds
   with `-Werror`. The old `Sink` of the `Docker.Client` API is spelled
   `ConduitT i Void m r`, which is the same type.

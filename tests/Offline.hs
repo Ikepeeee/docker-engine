@@ -121,6 +121,21 @@ offlineTests =
             assertBool "Other keeps what it is not" (RestartPolicyNameOther "sometimes" /= RestartPolicyNameAlways)
             restartPolicyNameToText (RestartPolicyNameOther "x") @?= "x"
             JSON.decode (JSON.encode (RestartPolicyNameOther "always")) @?= Just RestartPolicyNameAlways
+        , testCase "an id is its text in JSON and in a path" $ do
+            JSON.encode ("abc" :: ContainerId) @?= "\"abc\""
+            JSON.decode "\"abc\"" @?= Just (ContainerId "abc")
+            containerIdToText "abc" @?= "abc"
+        , testCase "a query enum is written as its text" $
+            enumParam containerWaitConditionToText "condition" ContainerWaitConditionNextExit @?= [("condition", Just "next-exit")]
+        , testCase "a field the daemon always sends is required" $ do
+            let summary = "{\"Id\":\"c1\",\"Names\":[\"/a\"],\"Image\":\"alpine\",\"ImageID\":\"sha256:1\",\"Created\":1,\"State\":\"exited\",\"Status\":\"Exited (0)\",\"Labels\":null}"
+            case JSON.eitherDecodeStrict summary of
+              Left e -> assertFailure e
+              Right x -> do
+                containerSummaryId x @?= "c1"
+                containerSummaryState x @?= ContainerStateStatusExited
+                containerSummaryLabels x @?= Map.empty
+            assertBool "no Id fails" (isLeft (JSON.eitherDecodeStrict "{}" :: Either String ContainerSummary))
         , testCase "an absent optional field is left out" $
             JSON.encode (mkRestartPolicy {restartPolicyMaximumRetryCount = Just 3}) @?= "{\"MaximumRetryCount\":3}"
         ]
@@ -173,7 +188,7 @@ offlineTests =
             clientBaseUrl c @?= "http://localhost:2375"
         , testCase "a missing socket is a connection error naming the request" $ do
             c <- unixClient "/nonexistent/docker-engine.sock"
-            r <- try (systemPing c)
+            r <- try (systemPing c mkSystemPingParams)
             case r of
               Left e@(DockerConnectionError name _) -> do
                 name @?= "GET /v1.44/_ping"
