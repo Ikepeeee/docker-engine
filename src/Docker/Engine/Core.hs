@@ -10,6 +10,8 @@ module Docker.Engine.Core
     StreamResponse (..),
     DockerError (..),
     dockerErrorStatus,
+    dockerErrorMessage,
+    dockerErrorRequest,
   )
 where
 
@@ -52,6 +54,8 @@ data StreamResponse = StreamResponse
     -- | The next chunk of the body, empty at its end. A connection that
     -- breaks while it reads throws a 'DockerConnectionError'.
   , streamRead    :: IO ByteString
+    -- | The request it answers, as errors name it.
+  , streamRequest :: Text
   }
 
 -- | Every way a request fails, but for exceptions of the caller's own.
@@ -68,6 +72,9 @@ data DockerError
     -- the request. The cause is an @HttpException@ of http-client, or
     -- an @IOException@.
     DockerConnectionError Text SomeException
+  | -- | A pull, push or build answered 200, then reported this error in
+    -- its stream of progress messages.
+    DockerProgressError Text Text
   | -- | The client could not be set up as asked, as from the environment.
     DockerConfigError String
   deriving (Show)
@@ -77,9 +84,28 @@ instance Exception DockerError where
     DockerStatusError r code msg -> T.unpack r <> ": the daemon answered " <> show code <> ": " <> T.unpack msg
     DockerDecodeError r why -> T.unpack r <> ": the answer does not decode: " <> why
     DockerConnectionError r e -> T.unpack r <> ": cannot talk to the daemon: " <> displayException e
+    DockerProgressError r msg -> T.unpack r <> ": failed while streaming: " <> T.unpack msg
     DockerConfigError why -> "docker-engine: " <> why
 
 -- | The status the daemon answered with, if it is a 'DockerStatusError'.
 dockerErrorStatus :: DockerError -> Maybe Int
 dockerErrorStatus (DockerStatusError _ code _) = Just code
 dockerErrorStatus _ = Nothing
+
+-- | The daemon's message, of a 'DockerStatusError' or a
+-- 'DockerProgressError'.
+dockerErrorMessage :: DockerError -> Maybe Text
+dockerErrorMessage = \case
+  DockerStatusError _ _ msg -> Just msg
+  DockerProgressError _ msg -> Just msg
+  _ -> Nothing
+
+-- | The request that failed, as @GET /v1.44/containers/x/json@, of every
+-- error but a 'DockerConfigError'.
+dockerErrorRequest :: DockerError -> Maybe Text
+dockerErrorRequest = \case
+  DockerStatusError r _ _ -> Just r
+  DockerDecodeError r _ -> Just r
+  DockerConnectionError r _ -> Just r
+  DockerProgressError r _ -> Just r
+  DockerConfigError _ -> Nothing

@@ -12,9 +12,9 @@ import           Control.Monad.IO.Unlift      (MonadUnliftIO)
 import           Control.Monad.Reader         (ReaderT (..), runReaderT)
 import qualified Data.ByteString.Char8        as BSC
 import qualified Data.ByteString.Lazy         as BL
-import           Data.Conduit                 (Sink)
+import           Data.Conduit                 (ConduitT)
+import           Data.Void                    (Void)
 import           Data.Default.Class           (def)
-import           Data.Monoid                  ((<>))
 import           Data.Text.Encoding           (encodeUtf8)
 import           Data.X509                    (CertificateChain (..))
 import           Data.X509.CertificateStore   (makeCertificateStore)
@@ -37,11 +37,11 @@ import           Network.TLS.Extra            (ciphersuite_strong)
 import           System.X509                  (getSystemCertificateStore)
 
 import           Control.Monad.Catch          (try)
-import           Control.Monad.Except
 import           Control.Monad.IO.Class       (MonadIO (..))
 import           Control.Monad.Trans.Class    (MonadTrans (..))
 import           Control.Monad.Reader.Class
-import           Data.Text                    as T hiding (show)
+import           Data.Text                    (Text)
+import qualified Data.Text                    as T
 import           Data.Typeable                (Typeable)
 import qualified Network.HTTP.Types           as HTTP
 import qualified Network.Socket               as S
@@ -58,7 +58,7 @@ import           Docker.Client.Types          (DockerClientOpts, Endpoint (..),
 type Request = HTTP.Request
 type Response = HTTP.Response BL.ByteString
 type HttpVerb = StdMethod
-newtype HttpHandler m = HttpHandler (forall a . Request -> (HTTP.Response () -> Sink BSC.ByteString m (Either DockerError a)) -> m (Either DockerError a))
+newtype HttpHandler m = HttpHandler (forall a . Request -> (HTTP.Response () -> ConduitT BSC.ByteString Void m (Either DockerError a)) -> m (Either DockerError a))
 
 data DockerError = DockerConnectionError NHS.HttpException
                  | DockerInvalidRequest Endpoint
@@ -130,7 +130,7 @@ httpHandler :: (
 httpHandler manager = HttpHandler $ \request' sink -> do -- runResourceT ..
     let request = NHS.setRequestManager manager request'
     try (NHS.httpSink request sink) >>= \res -> case res of
-        Right res                              -> return res
+        Right r                                -> return r
 #if MIN_VERSION_http_client(0,5,0)
         Left e@(HTTP.HttpExceptionRequest _ HTTP.ConnectionFailure{})  -> return $ Left $ DockerConnectionError e
 #else

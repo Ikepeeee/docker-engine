@@ -11,15 +11,32 @@
 -- 'jsonLines' decodes them, and 'progressError' finds the failure a pull
 -- or build reports in its stream though its status is 200.
 module Docker.Engine.Stream
-  ( -- * Multiplexed output
+  ( -- * Callbacks
+    -- | Each of these is a callback to give a streaming operation as it
+    -- is, as @containerLogs c cid params (eachFrame (\\_ b -> B.putStr b))@.
+    eachFrame,
+    eachJsonLine,
+    eachProgress,
+    readOutput,
+    readStdoutStderr,
+
+    -- * Multiplexed output
     StdStream (..),
     frames,
     readFrames,
+    splitOutput,
 
     -- * JSON lines
     jsonLines,
     readJsonLines,
-    progressError,
+
+    -- * Progress messages
+    ProgressMessage (..),
+
+    -- * Readers
+    forEach,
+    foldStream,
+    collect,
 
     -- * Bytes
     readAll,
@@ -36,7 +53,10 @@ import qualified Data.ByteString.Char8 as BC
 import           Data.IORef            (newIORef, readIORef, writeIORef)
 import           Data.Text             (Text)
 
-import           Docker.Engine.Core    (DockerError (..))
+import           Docker.Engine.Core    (DockerError (..),
+                                        StreamResponse (..))
+import           Docker.Engine.Types   (BuildInfo (..), CreateImageInfo (..),
+                                        ErrorDetail (..), PushImageInfo (..))
 
 -- | Where a frame of multiplexed output was written. 'Systemerr' carries
 -- the daemon's own error, as of a failed exec.
@@ -138,13 +158,34 @@ jsonLines body = do
 readJsonLines :: JSON.FromJSON a => IO ByteString -> IO [a]
 readJsonLines body = jsonLines body >>= collect
 
--- | The error a progress message reports, as a failed pull or build does
--- with @{"errorDetail": {...}, "error": "..."}@.
-progressError :: JSON.Value -> Maybe Text
-progressError (JSON.Object o) = case KM.lookup "error" o of
-  Just (JSON.String e) -> Just e
-  _ -> Nothing
-progressError _ = Nothing
+-- | A message of the progress a pull ('CreateImageInfo'), push
+-- ('PushImageInfo') or build ('BuildInfo') streams, or any as a
+-- 'JSON.Value'.
+class JSON.FromJSON a => ProgressMessage a where
+  -- | The error the message reports, as a failed pull or build does with
+  -- @{"errorDetail": {...}, "error": "..."}@ though its status is 200.
+  progressError :: a -> Maybe Text
+
+instance ProgressMessage JSON.Value where
+  progressError (JSON.Object o) = case KM.lookup "error" o of
+    Just (JSON.String e) -> Just e
+    _ -> case KM.lookup "errorDetail" o of
+      Just (JSON.Object d) | Just (JSON.String e) <- KM.lookup "message" d -> Just e
+      _ -> Nothing
+  progressError _ = Nothing
+
+instance ProgressMessage BuildInfo where
+  progressError m = orDetail (buildInfoError m) (buildInfoErrorDetail m)
+
+instance ProgressMessage CreateImageInfo where
+  progressError m = orDetail (createImageInfoError m) (createImageInfoErrorDetail m)
+
+instance ProgressMessage PushImageInfo where
+  progressError = pushImageInfoError
+
+orDetail :: Maybe Text -> Maybe ErrorDetail -> Maybe Text
+orDetail (Just e) _ = Just e
+orDetail Nothing d = d >>= errorDetailMessage
 
 -- | The whole of a body.
 readAll :: IO ByteString -> IO ByteString
@@ -154,7 +195,62 @@ readAll body = B.concat <$> go []
       chunk <- body
       if B.null chunk then pure (reverse acc) else go (chunk : acc)
 
+-- | Every value of a reader, in order.
 collect :: IO (Maybe a) -> IO [a]
-collect next = go []
+collect next = reverse <$> foldStream next [] (\acc a -> pure (a : acc))
+
+-- | Run the action on every value of a reader, as 'frames' or
+-- 'jsonLines' gives one, as it comes.
+forEach :: IO (Maybe a) -> (a -> IO ()) -> IO ()
+forEach next k = foldStream next () (const k)
+
+-- | Fold the values of a reader as they come.
+foldStream :: IO (Maybe a) -> s -> (s -> a -> IO s) -> IO s
+foldStream next s0 k = go s0
   where
-    go acc = next >>= maybe (pure (reverse acc)) (go . (: acc))
+    go s = next >>= maybe (pure s) (\a -> k s a >>= go)
+
+-- | Run the action on every frame of multiplexed output as it comes, as
+-- the logs of a container without a TTY: see 'frames'.
+eachFrame :: (StdStream -> ByteString -> IO ()) -> StreamResponse -> IO ()
+eachFrame k resp = do
+  next <- frames (streamRead resp)
+  forEach next (uncurry k)
+
+-- | Run the action on every JSON line as it comes, as events.
+eachJsonLine :: JSON.FromJSON a => (a -> IO ()) -> StreamResponse -> IO ()
+eachJsonLine k resp = do
+  next <- jsonLines (streamRead resp)
+  forEach next k
+
+-- | Run the action on every progress message of a pull, push or build as
+-- it comes, and throw a 'DockerProgressError' at one that reports an
+-- error, so that a failure in the stream fails as one before it does:
+--
+-- > imageCreate c Nothing mkImageCreateParams {imageCreateParamsFromImage = Just "alpine:3"}
+-- >   (eachProgress (\m -> print (createImageInfoStatus m)))
+eachProgress :: ProgressMessage a => (a -> IO ()) -> StreamResponse -> IO ()
+eachProgress k resp = eachJsonLine (\m -> maybe (k m) (throwIO . DockerProgressError (streamRequest resp)) (progressError m)) resp
+
+-- | The output of a container or exec: split into its frames if it has no
+-- TTY, or else all of it as one 'Stdout' chunk, since a TTY's output is
+-- not multiplexed. The answer's content type cannot tell which: that of a
+-- non-TTY exec is raw though it is multiplexed.
+readOutput :: Bool -> StreamResponse -> IO [(StdStream, ByteString)]
+readOutput True resp = do
+  out <- readAll (streamRead resp)
+  pure [(Stdout, out) | not (B.null out)]
+readOutput False resp = readFrames (streamRead resp)
+
+-- | The output of a container or exec, as 'readOutput' reads it, as what it
+-- wrote to stdout and to stderr.
+readStdoutStderr :: Bool -> StreamResponse -> IO (ByteString, ByteString)
+readStdoutStderr tty resp = splitOutput <$> readOutput tty resp
+
+-- | What frames hold for stdout and for stderr, each concatenated. The
+-- daemon's own errors ('Systemerr') go with stderr.
+splitOutput :: [(StdStream, ByteString)] -> (ByteString, ByteString)
+splitOutput fs =
+  ( B.concat [b | (Stdout, b) <- fs]
+  , B.concat [b | (s, b) <- fs, s == Stderr || s == Systemerr]
+  )

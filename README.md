@@ -1,27 +1,35 @@
 # docker-engine
 
-A Haskell client for the Docker Engine API, over the unix socket or TCP.
+[![Hackage](https://img.shields.io/hackage/v/docker-engine.svg)](https://hackage.haskell.org/package/docker-engine)
+[![Build](https://github.com/Ikepeeee/docker-engine/actions/workflows/build.yml/badge.svg)](https://github.com/Ikepeeee/docker-engine/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause%20AND%20Apache--2.0-blue.svg)](#license)
 
-This is a maintained fork of [docker-hs](https://github.com/denibertovic/docker-hs)
-(the `docker` package on Hackage), which has had no release since 2022. It
-builds with current GHC (9.6 to 9.10) and talks to current Docker (29), which no
-longer accepts the API versions the original package spoke. The aim is to hand
-these changes back as the `docker` package once its maintenance can be taken
-over.
+A Haskell client for the [Docker Engine API](https://docs.docker.com/reference/api/engine/),
+over a unix socket or TCP. Every operation and type of the API is generated
+from Docker's own Swagger definition, so the whole API is covered and the
+names match Docker's documentation.
 
-## Current state
+- Every operation of API v1.44 as a function, with typed parameters, bodies
+  and answers.
+- One exception type, `DockerError`, that names the request that failed.
+- Streamed answers (logs, events, pull and build progress) read as they
+  come, the connection closed when the callback returns.
+- Built on http-client, with no streaming framework in the API.
 
-The client speaks Docker Engine API `v1.44` by default (set `apiVer` in
-`DockerClientOpts` to change it). Docker 29 rejects anything older than its
-minimum API version, which is 1.44 by default.
+## Installation
 
-## Usage
+Add `docker-engine` to the `build-depends` of your package:
 
-`Docker.Engine` has every operation and type of the Engine API v1.44,
-generated from Docker's Swagger definition in [`spec/`](spec):
+```cabal
+build-depends: docker-engine
+```
+
+## Quick start
 
 ```haskell
-import Docker.Engine -- or qualified, as D: the names are many
+{-# LANGUAGE OverloadedStrings #-}
+
+import Docker.Engine
 
 main :: IO ()
 main = do
@@ -35,11 +43,17 @@ main = do
   let cid = containerCreateResponseId created
   containerStart client cid mkContainerStartParams
   _ <- containerWait client cid mkContainerWaitParams
-  output <- containerLogs client cid mkContainerLogsParams {containerLogsParamsStdout = Just True}
-    (readFrames . streamRead)
-  print output -- [(Stdout,"hello\n")]
+  (out, err) <- containerLogs client cid
+    mkContainerLogsParams {containerLogsParamsStdout = Just True, containerLogsParamsStderr = Just True}
+    (readStdoutStderr False)
+  print (out, err) -- ("hello\n","")
   containerDelete client cid mkContainerDeleteParams
 ```
+
+`Docker.Engine` re-exports the whole API. The names are long and many, so
+importing it qualified, as `D`, reads well.
+
+## Usage
 
 - An operation is a function named after its operation id (`containerCreate`
   for `ContainerCreate`). Its path parameters come first, then its body, then
@@ -63,8 +77,9 @@ main = do
   stats) hands it to a callback as a `StreamResponse`, whose `streamRead`
   gives the next chunk; `Docker.Engine.Stream` reads multiplexed
   output (`readFrames`, for a container without a TTY; use `readAll` for one
-  with) and JSON progress lines (`readJsonLines`). A pull or build that fails
-  still answers 200: look for `progressError` in its messages.
+  with) and JSON progress lines (`readJsonLines`); see Streams below.
+  A pull or build that fails may still answer 200: `eachProgress` throws
+  its error.
 - Parameters the API takes as JSON in a string are typed: `filters`
   (`Map Text [Text]`), a build's `buildargs`, `labels` and `cachefrom`, and
   registry credentials (`X-Registry-Auth` is an `AuthConfig`, sent as
@@ -75,40 +90,93 @@ main = do
 - `containerAttach` and `execStart` only read the container's output; its
   input cannot be written.
 
-`Docker.Engine.Internal` is what the generated code calls; it is not part
-of the stable API.
+### Which function does what
 
-The older `Docker.Client` API of the `docker` package is still here,
-unchanged.
+The functions are named after Docker's operation ids, which are not always
+the names one looks for:
 
-Run `make generate` after changing the spec or the generator.
+| To | Use |
+|---|---|
+| run a container | `containerCreate`, `containerStart`, `containerWait`, then `containerLogs` with `readStdoutStderr` |
+| pull an image | `imageCreate` with `imageCreateParamsFromImage`, and `eachProgress` |
+| build an image | `imageBuild` with a tar `Body`, and `eachProgress`; the image id is in the `BuildInfo` whose `buildInfoAux` is set |
+| push an image | `imagePush` |
+| run a command in a container | `containerExec` (creates the exec), `execStart`, then `execInspect` for its exit code |
+| follow logs or events | `containerLogs` with `containerLogsParamsFollow`, `systemEvents`, with `eachFrame` or `eachJsonLine` |
+| copy files in or out | `putContainerArchive`, `containerArchive` (tar archives), `containerArchiveInfo` (a path's stat) |
+| list by label | `containerList` and the like, with `...ParamsFilters = Just (Map.fromList [("label", ["k=v"])])` |
+| networks and volumes | `networkCreate`, `networkConnect`, `networkDelete`; `volumeCreate`, `volumeDelete` |
+| clean up what may be gone | `ignoreNotFound (containerDelete c cid ...)`; `orNotFound` to inspect |
+
+### Streams
+
+- A streaming operation's callback runs while the connection is open, and it
+  closes when the callback returns or throws. To stop following logs or
+  events, bound the call with `System.Timeout.timeout`, or kill its thread.
+- `eachFrame`, `eachJsonLine` and `eachProgress` are callbacks to pass as
+  they are; `forEach` and `foldStream` run over the readers `frames` and
+  `jsonLines`.
+- A container's or exec's output is multiplexed unless it has a TTY:
+  `readOutput tty` reads either. The content type cannot tell which, since a
+  non-TTY exec answers `raw-stream` though its output is multiplexed.
+- Progress decodes as its record: `CreateImageInfo` for a pull,
+  `BuildInfo` for a build, `PushImageInfo` for a push, or any `Value`.
+  `eachProgress` throws a `DockerProgressError` at a message that reports an
+  error, as a failed pull or build does though it answered 200.
+- A build's `rm` does not remove the intermediate container of a failed
+  step; `forcerm` does. The classic builder is what the API runs: BuildKit
+  (`version=2`) needs a session this library does not provide.
+
+### Errors
+
+- `isNotFound` (404) and `isConflict` (409) test a `DockerError`;
+  `dockerErrorMessage` gives the daemon's message. A 409 means more than
+  one thing: a name in use, or a container that is not running (as of an
+  exec).
+- A 304 is no error: stopping a stopped container, or starting a started
+  one, returns as if it did.
+
+## Supported versions
+
+| | |
+|---|---|
+| GHC | 9.6, 9.8 and 9.10, each tested in CI |
+| Docker Engine API | v1.44, of Docker Engine 25 and later. `withApiVersion`, or `DOCKER_API_VERSION` for `clientFromEnv`, asks for another, whose answers may not match the types. |
+| Platforms | Linux and macOS. Windows named pipes are not supported. |
+
+`DOCKER_HOST` may name a `unix://` socket or a `tcp://` address. For TLS,
+give a manager that has it to `clientWithManager`: `clientFromEnv` refuses
+`DOCKER_TLS_VERIFY` rather than connect without TLS.
+
+## Relation to the `docker` package
+
+This is a maintained fork of [docker-hs](https://github.com/denibertovic/docker-hs)
+(the `docker` package on Hackage), which has had no release since 2022 and
+speaks an API version that current Docker rejects. `Docker.Engine` is new.
+The fork's original hand-written API, `Docker.Client`, is still included,
+updated to build with current GHC and to speak API v1.44. The aim is to hand
+the work back as the `docker` package once its maintenance can be taken
+over.
 
 ## Documentation
 
-The API-documentation is available at
-[Hackage](https://hackage.haskell.org/package/docker-engine). There are also some
-usage-examples in the main library source file,
-[`Client.hs`](src/Docker/Client.hs).
+The API documentation is on
+[Hackage](https://hackage.haskell.org/package/docker-engine), starting at
+the `Docker.Engine` module. Changes are in the
+[changelog](https://github.com/Ikepeeee/docker-engine/blob/master/CHANGELOG.md).
 
 ## Contributing
 
-Please see [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome. See
+[CONTRIBUTING.md](https://github.com/Ikepeeee/docker-engine/blob/master/CONTRIBUTING.md),
+which also describes how to build, test and regenerate the library.
 
-### Project Setup
+## License
 
-For working on the library, you need the Haskell Tool Stack installed (see [the
-Haskell Tool Stack
-website](https://docs.haskellstack.org/en/stable/install_and_upgrade/)). You
-also need `make` to use the `Makefile` included in the project. Run `make help`
-to see the available commands (for building, running the tests and releasing).
-
-### Tests
-
-Tests are located in the `tests` directory and can be run with `make test`. This
-only runs the unit tests.
-
-To run integration tests, you need a running Docker. They use the socket a
-`unix://` `DOCKER_HOST` names, else `/var/run/docker.sock`. Set the environment
-variable `RUN_INTEGRATION_TESTS`, i.e. `RUN_INTEGRATION_TESTS=1 make test`. They
-build a `docker-hs/test` image and create and remove their own containers and
-networks.
+The library is under the BSD-3-Clause license
+([LICENSE](https://github.com/Ikepeeee/docker-engine/blob/master/LICENSE)).
+The documentation in the generated modules comes from Moby's API
+definition, under the Apache License 2.0
+([spec/LICENSE](https://github.com/Ikepeeee/docker-engine/blob/master/spec/LICENSE),
+[spec/NOTICE](https://github.com/Ikepeeee/docker-engine/blob/master/spec/NOTICE)),
+so the package as a whole is `BSD-3-Clause AND Apache-2.0`.

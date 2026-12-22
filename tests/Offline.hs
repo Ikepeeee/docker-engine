@@ -85,6 +85,18 @@ offlineTests =
         , testCase "a progress error" $ do
             let messages = [JSON.object ["status" JSON..= ("Pulling" :: String)], JSON.object ["errorDetail" JSON..= JSON.object [], "error" JSON..= ("not found" :: String)]]
             map progressError messages @?= [Nothing, Just "not found"]
+            progressError (JSON.object ["errorDetail" JSON..= JSON.object ["message" JSON..= ("only detail" :: String)]]) @?= Just "only detail"
+        , testCase "a typed progress error" $ do
+            progressError mkBuildInfo {buildInfoError = Just "failed"} @?= Just "failed"
+            progressError mkBuildInfo {buildInfoErrorDetail = Just mkErrorDetail {errorDetailMessage = Just "detail"}} @?= Just "detail"
+            progressError mkCreateImageInfo {createImageInfoStatus = Just "Pulling"} @?= Nothing
+            progressError mkPushImageInfo {pushImageInfoError = Just "denied"} @?= Just "denied"
+        , testCase "fold and run over a reader" $ do
+            next <- chunked ["{\"a\":1}\n{\"a\":2}\n"] >>= jsonLines
+            total <- foldStream next (0 :: Int) (\acc v -> pure (acc + maybe 0 id (JSON.decode (JSON.encode (v :: JSON.Value)) >>= lookupA)))
+            total @?= 3
+        , testCase "stdout and stderr of frames" $
+            splitOutput [(Stdout, "a"), (Stderr, "b"), (Stdout, "c"), (Systemerr, "d")] @?= ("ac", "bd")
         ]
     , testGroup
         "JSON"
@@ -122,11 +134,13 @@ offlineTests =
             jsonQueryParam "cachefrom" ["a:1", "b:2" :: Text] @?= [("cachefrom", Just "[\"a:1\",\"b:2\"]")]
         , testCase "registry credentials are base64 JSON" $ do
             let auth = mkAuthConfig {authConfigUsername = Just "me", authConfigPassword = Just "s3cr?t>"}
-                [(name, value)] = authHeaderParam "X-Registry-Auth" auth
-            name @?= "X-Registry-Auth"
-            -- URL-safe: no + or /.
-            assertBool ("url-safe " ++ show value) (not (BC.any (`elem` ("+/" :: String)) value))
-            (B64URL.decode value >>= JSON.eitherDecodeStrict) @?= Right auth
+            case authHeaderParam "X-Registry-Auth" auth of
+              [(name, value)] -> do
+                name @?= "X-Registry-Auth"
+                -- URL-safe: no + or /.
+                assertBool ("url-safe " ++ show value) (not (BC.any (`elem` ("+/" :: String)) value))
+                (B64URL.decode value >>= JSON.eitherDecodeStrict) @?= Right auth
+              headers -> assertFailure ("headers: " ++ show headers)
         , testCase "a path segment with a slash is escaped" $ do
             client <- localClient
             let req = buildRequest client (Req "GET" ["images", "docker-hs/test:latest", "json"] [] [] Nothing)
@@ -169,6 +183,13 @@ offlineTests =
         , testCase "the status of an error" $ do
             dockerErrorStatus (DockerStatusError "GET /x" 404 "no") @?= Just 404
             dockerErrorStatus (DockerConfigError "no") @?= Nothing
+            dockerErrorMessage (DockerStatusError "GET /x" 409 "in use") @?= Just "in use"
+            dockerErrorRequest (DockerProgressError "POST /x" "failed") @?= Just "POST /x"
+            assertBool "404" (isNotFound (DockerStatusError "GET /x" 404 "no"))
+            assertBool "409" (isConflict (DockerStatusError "GET /x" 409 "no") && not (isNotFound (DockerStatusError "GET /x" 409 "no")))
+        , testCase "no compressed answers are asked for" $ do
+            client <- localClient
+            lookup "Accept-Encoding" (requestHeaders (buildRequest client (Req "GET" ["_ping"] [] [] Nothing))) @?= Just "identity"
         , testCase "another API version" $ do
             c <- withApiVersion "v1.45" <$> localClient
             clientApiVersion c @?= "v1.45"
@@ -190,5 +211,9 @@ offlineTests =
     ]
   where
     localClient = httpClient "http://localhost:2375"
+    lookupA (JSON.Object o) = case JSON.fromJSON (JSON.Object o) of
+      JSON.Success m -> Map.lookup ("a" :: Text) m
+      _ -> Nothing
+    lookupA _ = Nothing
     env vars = runIdentity (endpointFromEnv (\k -> pure (lookup k vars)))
     isLeft = either (const True) (const False)
