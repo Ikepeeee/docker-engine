@@ -15,8 +15,9 @@ You need the [Haskell Tool Stack](https://docs.haskellstack.org/en/stable/instal
 and `make`. Run `make help` to see the commands for building, testing and
 releasing.
 
-- `stack.yaml` builds the library and the code generator (`codegen/`) with
-  GHC 9.10. CI also builds with GHC 9.6 and 9.8 (`--resolver lts-22.44` and
+- `stack.yaml` builds three packages with GHC 9.10: the library (`.`), the
+  code generator (`codegen/`), and docker-engine-legacy (`legacy/`), the
+  original `Docker.Client` API, which only gets fixes. CI also builds with GHC 9.6 and 9.8 (`--resolver lts-22.44` and
   `--resolver lts-23.28`), with `-Werror`: keep the build free of warnings.
 
 ## Tests

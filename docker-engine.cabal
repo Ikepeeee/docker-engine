@@ -5,8 +5,8 @@ synopsis:            A client for the Docker Engine API, generated from its Swag
 description:
   A client for the Docker Engine API v1.44, over a unix socket or TCP. Every
   operation and type is generated from Docker's Swagger definition; start at
-  "Docker.Engine". A maintained fork of the @docker@ package (docker-hs), whose
-  original API is still included as "Docker.Client".
+  "Docker.Engine". A maintained fork of the @docker@ package (docker-hs); its
+  original hand-written API is the docker-engine-legacy package.
 homepage:            https://github.com/Ikepeeee/docker-engine
 bug-reports:         https://github.com/Ikepeeee/docker-engine/issues
 -- The library is BSD-3-Clause; the documentation of Docker.Engine.Types and
@@ -19,14 +19,14 @@ copyright:           (c) 2014 Deni Bertovic, (c) 2026 Toru Ikeda
 category:            Network
 build-type:          Simple
 extra-doc-files:     README.md, CHANGELOG.md, spec/NOTICE, spec/README.md
+extra-source-files:  tests/Dockerfile
 stability:           experimental
 tested-with:         GHC == 9.6.7 || == 9.8.4 || == 9.10.3
 
 library
-  default-extensions:  DeriveGeneric, OverloadedStrings, ScopedTypeVariables, ExplicitForAll, MultiParamTypeClasses, FlexibleContexts, GeneralizedNewtypeDeriving, RankNTypes, DeriveFunctor, FlexibleInstances
+  default-language:    Haskell2010
   hs-source-dirs:      src
-  exposed-modules:     Docker.Client, Docker.Client.Api, Docker.Client.Types, Docker.Client.Internal, Docker.Client.Http, Docker.Client.Utils
-                     , Docker.Engine
+  exposed-modules:     Docker.Engine
                      , Docker.Engine.Client
                      , Docker.Engine.Internal
                      , Docker.Engine.Operations
@@ -37,64 +37,31 @@ library
   build-depends:       base >= 4.18 && < 5
                      , aeson >= 2.1.2 && < 2.3
                      , base64-bytestring ^>= 1.2.1
-                     , blaze-builder ^>= 0.4.2
                      , bytestring >= 0.11.5 && < 0.13
                      , case-insensitive ^>= 1.2.1
-                     , conduit ^>= 1.3.6
-                     , conduit-extra ^>= 1.3.7
                      , containers >= 0.6.7 && < 0.8
-                     , crypton-x509 ^>= 1.7.7
-                     , crypton-x509-store ^>= 1.6.10
-                     , crypton-x509-system ^>= 1.6.7
-                     , data-default-class >= 0.1.2 && < 0.3
-                     , directory ^>= 1.3.8
-                     , exceptions ^>= 0.10.7
-                     , filemanip ^>= 0.3.6
-                     , filepath >= 1.4.100 && < 1.6
                      , http-client ^>= 0.7.19
-                     , http-conduit ^>= 2.3.9
                      , http-types ^>= 0.12.4
-                     , mtl ^>= 2.3.1
                      , network >= 3.1.4 && < 3.3
-                     , scientific ^>= 0.3.7
                      , tar >= 0.5.1 && < 0.7
                      , text >= 2.0.2 && < 2.2
-                     , time ^>= 1.12.2
-                     , tls >= 1.8 && < 2.2
-                     , transformers ^>= 0.6.1
-                     , unliftio-core ^>= 0.2.1
-                     , unordered-containers ^>= 0.2.20
-                     , uuid ^>= 1.3.15
-                     , vector ^>= 0.13.1
-                     , zlib >= 0.6.3 && < 0.8
-  default-language:    Haskell2010
   ghc-options:         -Wall
 
 test-suite docker-engine-tests
     build-depends:       base >= 4.18 && < 5
                        , docker-engine
                        , aeson >= 2.1.2 && < 2.3
-                       , bytestring >= 0.11.5 && < 0.13
                        , base64-bytestring ^>= 1.2.1
+                       , bytestring >= 0.11.5 && < 0.13
                        , containers >= 0.6.7 && < 0.8
-                       , directory ^>= 1.3.8
                        , http-client ^>= 0.7.19
-                       , http-client-tls ^>= 0.3.6
-                       , http-types ^>= 0.12.4
-                       , lens >= 5.2.3 && < 5.4
-                       , lens-aeson ^>= 1.2.3
                        , process >= 1.6.17 && < 1.7
-                       , QuickCheck >= 2.14.3 && < 2.16
                        , tar >= 0.5.1 && < 0.7
                        , tasty >= 1.4.3 && < 1.6
                        , tasty-hunit ^>= 0.10.2
-                       , tasty-quickcheck >= 0.10.2 && < 0.12
                        , text >= 2.0.2 && < 2.2
-                       , transformers ^>= 0.6.1
-                       , unordered-containers ^>= 0.2.20
-                       , vector ^>= 0.13.1
     type:                exitcode-stdio-1.0
-    main-is:             tests.hs
+    main-is:             Main.hs
     other-modules:       Engine, Offline, Simple
     hs-source-dirs:      tests
     default-language:    Haskell2010
