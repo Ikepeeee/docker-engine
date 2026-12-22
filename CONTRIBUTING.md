@@ -27,6 +27,11 @@ releasing.
   the socket a `unix://` `DOCKER_HOST` names, else `/var/run/docker.sock`,
   build a `docker-hs/test` image, and create and remove their own
   containers, images and networks.
+- `tests/fixtures` holds a daemon's real answers, which `make test` decodes
+  into the generated types. `scripts/capture-fixtures.sh` records them again
+  from the daemon `DOCKER_HOST` names: it reads back only what it creates,
+  and replaces the host name, home directory, user and daemon id. Read the
+  diff before committing them.
 
 ## Generated code
 

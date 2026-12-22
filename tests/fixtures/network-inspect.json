@@ -1,0 +1,39 @@
+{
+  "Name": "docker-engine-fixture",
+  "Id": "bfc32d17ec4b939c1786c378a9650a2612bfa773c8799f47a75392f4e73f7b79",
+  "Created": "2026-12-23T01:12:26.478442444+09:00",
+  "Scope": "local",
+  "Driver": "bridge",
+  "EnableIPv4": true,
+  "EnableIPv6": false,
+  "IPAM": {
+    "Driver": "default",
+    "Options": null,
+    "Config": [
+      {
+        "Subnet": "172.31.250.0/24",
+        "Gateway": "172.31.250.1"
+      }
+    ]
+  },
+  "Internal": false,
+  "Attachable": false,
+  "Ingress": false,
+  "ConfigFrom": {
+    "Network": ""
+  },
+  "ConfigOnly": false,
+  "Options": {},
+  "Labels": {
+    "docker-engine-fixture": "1"
+  },
+  "Containers": {
+    "a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2": {
+      "Name": "docker-engine-fixture",
+      "EndpointID": "96f44207dd83603e449d262491f8575a847779460ccae1ca2e4396c354b0a2b9",
+      "hostAddress": "ba:af:d6:98:c3:d5",
+      "IPv4Address": "172.31.250.2/24",
+      "IPv6Address": ""
+    }
+  }
+}

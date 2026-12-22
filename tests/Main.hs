@@ -9,6 +9,7 @@ import           Test.Tasty
 
 import qualified Docker.Engine      as Engine
 import           Engine             (engineTests)
+import           Fixtures           (fixtureTests)
 import           Offline            (offlineTests)
 import           Simple             (simpleTests)
 
@@ -16,12 +17,12 @@ main :: IO ()
 main = do
   integration <- lookupEnv "RUN_INTEGRATION_TESTS"
   case integration of
-    Nothing -> defaultMain (testGroup "Tests" [offlineTests])
+    Nothing -> defaultMain (testGroup "Tests" [offlineTests, fixtureTests])
     Just _ -> do
       -- The image the tests run, which echoes $TEST.
       callProcess "docker" ["build", "-q", "-t", "docker-hs/test", "tests"]
       let client = dockerSocket >>= Engine.unixClient
-      defaultMain (testGroup "Tests" [offlineTests, engineTests client, simpleTests client])
+      defaultMain (testGroup "Tests" [offlineTests, fixtureTests, engineTests client, simpleTests client])
 
 -- | The socket named by a unix:// DOCKER_HOST, else the default one.
 dockerSocket :: IO FilePath

@@ -1,0 +1,16 @@
+{"stream":"Step 1/3 : FROM alpine:3.20"}
+{"stream":"\n"}
+{"stream":" ---\u003e d9e853e87e55\n"}
+{"stream":"Step 2/3 : LABEL docker-engine-fixture=1"}
+{"stream":"\n"}
+{"stream":" ---\u003e Running in 1e04295c034b\n"}
+{"stream":" ---\u003e Removed intermediate container 1e04295c034b\n"}
+{"stream":" ---\u003e f676882af2b4\n"}
+{"stream":"Step 3/3 : RUN echo built \u003e /built"}
+{"stream":"\n"}
+{"stream":" ---\u003e Running in a1ec49cad95f\n"}
+{"stream":" ---\u003e Removed intermediate container a1ec49cad95f\n"}
+{"stream":" ---\u003e 6ccf5cc89dfd\n"}
+{"aux":{"ID":"sha256:6ccf5cc89dfdcab147f3d0ea2627109bfdb36c82ca01f5c071aaa488c1b139db"}}
+{"stream":"Successfully built 6ccf5cc89dfd\n"}
+{"stream":"Successfully tagged docker-engine-fixture:build\n"}

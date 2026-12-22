@@ -1,0 +1,21 @@
+{
+  "ID": "ada11f5754401d47a988b76a012b46e033f03c5dba3d4aff9da3a33dfd480744",
+  "Running": false,
+  "ExitCode": 0,
+  "ProcessConfig": {
+    "tty": false,
+    "entrypoint": "sh",
+    "arguments": [
+      "-c",
+      "echo hi > /tmp/hi"
+    ],
+    "privileged": false
+  },
+  "OpenStdin": false,
+  "OpenStderr": false,
+  "OpenStdout": false,
+  "CanRemove": false,
+  "ContainerID": "a05a62c4ed7009aabc5610730c38b0d20e8f3771c7aea0681ce4aa2cc4f0c9a2",
+  "DetachKeys": "",
+  "Pid": 27937
+}

@@ -33,5 +33,7 @@ is now the separate docker-engine-legacy package.
 - No http-client type in the API but the `Manager` of `clientWithManager`.
 - GHC 9.6, 9.8 and 9.10, each tested in CI against Docker, without
   warnings.
+- Answers recorded from Docker 29 (`tests/fixtures`), decoded into the
+  generated types by the tests that need no daemon.
 - Licensed `BSD-3-Clause AND Apache-2.0`, for the spec's documentation in
   the generated modules; Moby's `NOTICE` is included.
